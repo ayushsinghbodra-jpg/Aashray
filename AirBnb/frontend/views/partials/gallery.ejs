@@ -1,0 +1,17 @@
+<% const images=home.photos?.length ? home.photos : (home.photo?.url ? [home.photo] : []); if(images.length){ %>
+<section aria-label="Listing photos" data-gallery>
+  <div class="grid gap-3 sm:grid-cols-2">
+    <% images.forEach((image,i)=>{ %>
+      <figure><a data-full-image href="<%= image.url %>" aria-label="Open photo <%= i+1 %> of <%= images.length %>">
+        <img class="listing-photo" loading="<%= i?'lazy':'eager' %>" src="<%= image.url %>" alt="<%= image.caption || home.houseName+' — photo '+(i+1) %>">
+      </a><% if(image.caption){ %><figcaption><%= image.caption %></figcaption><% } %></figure>
+    <% }); %>
+  </div>
+  <dialog aria-label="Listing photo viewer">
+    <button type="button" data-close autofocus>Close viewer</button>
+    <img class="listing-photo" data-preview alt="">
+    <p aria-live="polite" data-label></p>
+    <% if(images.length>1){ %><button type="button" data-step="-1">Previous photo</button> <button type="button" data-step="1">Next photo</button><% } %>
+  </dialog>
+</section>
+<script defer src="/gallery.js"></script><% } %>

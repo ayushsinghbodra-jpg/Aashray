@@ -19,7 +19,7 @@ jobs:
       - run: docker compose up -d --wait mongo
       - run: python3 -m pip install playwright==1.55.0 && python3 -m playwright install --with-deps chromium
       - run: npm run test:integration --prefix AirBnb/backend
-      - run: docker build -t stays:test .
+      - run: docker build --build-arg RELEASE_ID="$GITHUB_SHA" -t stays:test .
       - run: bash ops/release-smoke.sh
       - run: npm audit --omit=dev --audit-level=high --prefix AirBnb/backend
       - if: always()

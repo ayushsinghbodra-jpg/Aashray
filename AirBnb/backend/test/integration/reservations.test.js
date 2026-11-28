@@ -92,3 +92,72 @@ test('concurrent stays, retries, cancellation, immutable history and notificatio
     (e) => e.status === 409
   );
 });
+
+test('a reservation and gallery edit both commit, but two edits from one revision cannot overwrite each other', async () => {
+  const hosts = require('../../Controllers/hostController');
+  const photos = ['before', 'after'].map((name) => ({
+    _id: new mongoose.Types.ObjectId(),
+    url: 'https://example.test/' + name,
+    public_id: name,
+    caption: name,
+  }));
+  home = await Home.create({
+    hostId: users[0]._id,
+    houseName: 'Garden',
+    location: 'Goa',
+    capacity: 2,
+    timezone: 'Asia/Kolkata',
+    status: 'published',
+    currency: 'INR',
+    nightlyMinor: 10000,
+    photos,
+    photo: photos[0],
+  });
+  const form = {
+    houseName: 'Garden',
+    location: 'Goa',
+    capacity: '2',
+    timezone: 'Asia/Kolkata',
+    price: '100',
+    status: 'published',
+    revision: '0',
+  };
+  const save = (body) =>
+    hosts.save(
+      { user: users[0], home, body: { ...form, ...body } },
+      { redirect() {} }
+    );
+  await Promise.all([
+    save({
+      ['position_' + photos[0]._id]: '2',
+      ['position_' + photos[1]._id]: '1',
+    }),
+    confirm(users[1], input(users[1], '2091-02-01', '2091-02-03'), secret),
+  ]);
+  home = await Home.findById(home._id);
+  assert.equal(home.photo.public_id, 'after');
+  form.revision = String(home.revision);
+  const edits = await Promise.allSettled([
+    save({ ['caption_' + photos[0]._id]: 'Guest room' }),
+    save({ ['caption_' + photos[0]._id]: 'Patio' }),
+  ]);
+  assert.equal(edits.filter((e) => e.status === 'fulfilled').length, 1);
+  assert.equal(edits.find((e) => e.status === 'rejected').reason.status, 409);
+  home = await Home.findById(home._id);
+  form.revision = String(home.revision);
+  await assert.rejects(
+    () =>
+      save({
+        ['remove_' + photos[0]._id]: 'on',
+        ['remove_' + photos[1]._id]: 'on',
+      }),
+    (e) => e.status === 422
+  );
+  await save({ ['remove_' + photos[1]._id]: 'on' });
+  assert.equal((await Home.findById(home._id)).photo.public_id, 'before');
+  assert.equal(
+    await Job.countDocuments({ kind: 'media', 'payload.public_id': 'after' }),
+    1
+  );
+  assert.equal(await Night.countDocuments({ homeId: home._id }), 2);
+});

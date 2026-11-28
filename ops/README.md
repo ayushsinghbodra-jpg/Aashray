@@ -32,3 +32,19 @@ Operators run the CLI from a restricted maintenance environment with database ac
 Email and media jobs are stored in the same database as application data. Limit access to that collection. Investigate sustained retry alerts, correct provider credentials or outages, and allow leased jobs to retry. Receipts remain visible in My bookings when delivery is delayed. Restore the provider before manually replaying deliveries. During an incident involving leaked database details or session IDs, restrict log access, rotate affected database or provider credentials and the session secret, invalidate sessions, audit access and verify staging before restoring service.
 
 Before commercial operation, publish the operator identity, support response process, retention schedule and jurisdiction-specific booking terms. The application ships reservation-only terms. Taking payment online requires a separately designed payment, refund, reconciliation and host payout flow.
+
+## P1 monitoring and backup acceptance
+
+Build with `docker build --build-arg RELEASE_ID="$(git rev-parse HEAD)" -t stays:release .`. CI sets this automatically. Check `/health/version` over the public URL against the approved commit and record the promoted image digest. Keep previous writers stopped through the gallery migration.
+
+To use the supplied Prometheus and Alertmanager configuration, set `STAYS_METRICS_TOKEN_FILE` to a secret file containing the same token as the application. Set `STAYS_ALERT_WEBHOOK_FILE` to a secret file containing an HTTPS receiver that accepts Alertmanager webhook payloads. Ensure those mounted files can be read by the container users. Keep receivers and tokens out of source control. Run:
+
+```bash
+docker compose -f ops/compose.release.yaml -f ops/compose.monitoring.yaml up -d --wait
+```
+
+The monitoring containers are private to the Compose network. Verify the target is up, then stop only the staging app long enough to trigger the two-minute unavailability rule. Confirm the operator receives the firing alert, restart the app and confirm resolution. Record both notifications. For production, monitor from a separate failure domain as well; a single-host outage takes down a monitoring stack colocated with the application.
+
+Enable the chosen Atlas tier's managed backup policy, specify RPO, RTO and retention, and restore into an isolated cluster with workers stopped. Run the inventory verifier, compare original and restored gallery asset IDs/order/captions, verify a sample image from provider storage, and record elapsed recovery time. The local release smoke test verifies database restoration and gallery order; database backups store references, so provider-side asset recovery must also be verified.
+
+For an opt-in real Cloudinary regression, run `TEST_MONGODB_URI='mongodb://127.0.0.1:27017/?replicaSet=rs0' node scripts/check-cloud-gallery.js` from the backend with staging provider credentials. It creates disposable assets and a uniquely named MongoDB database, exercises the actual listing controller and cleanup worker, checks provider deletion, and removes its fixtures. Regular CI uses a simulated provider.

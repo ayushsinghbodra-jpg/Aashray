@@ -39,3 +39,7 @@
   .skip-link { @apply sr-only; }
   .skip-link:focus { @apply not-sr-only inline-block p-2; }
 }
+
+dialog[open] { margin:auto; padding:1rem; max-width:min(92vw,60rem); max-height:92vh; overflow:auto; border-radius:.75rem; }
+dialog::backdrop { background:rgb(0 0 0 / .75); }
+dialog [data-preview] { margin:.75rem auto; max-height:65vh; object-fit:contain; }

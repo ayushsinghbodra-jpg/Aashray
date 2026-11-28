@@ -1,0 +1,24 @@
+services:
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    restart: unless-stopped
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./alerts.yml:/etc/prometheus/alerts.yml:ro
+      - prometheus-data:/prometheus
+    secrets: [metrics_token]
+  alertmanager:
+    image: prom/alertmanager:v0.28.1
+    restart: unless-stopped
+    volumes:
+      - ./alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - alertmanager-data:/alertmanager
+    secrets: [alert_webhook]
+secrets:
+  metrics_token:
+    file: ${STAYS_METRICS_TOKEN_FILE:?Point to a private file containing the app metrics token}
+  alert_webhook:
+    file: ${STAYS_ALERT_WEBHOOK_FILE:?Point to a private file containing the Alertmanager-compatible receiver URL}
+volumes:
+  prometheus-data: {}
+  alertmanager-data: {}

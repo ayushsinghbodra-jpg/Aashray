@@ -58,3 +58,10 @@ CI builds the CSS, runs unit and replica-set tests, drives a mobile-size Chromiu
 ## Release and operations
 
 See [the operations guide](ops/README.md) for staging, promotion, alerts, support, backups and rollback. The repository does not contain production credentials or an assigned deployment target.
+
+
+## P1 gallery and release checks
+
+The listing editor supports up to twelve photos. Add one at a time, set captions, assign distinct positions, and save. Position one is the public cover. The guest viewer supports Previous, Next, arrow keys and Escape. Hosts can replace an image or remove it while editing. Published listings keep at least one image.
+
+Run the migration preview before release. With writers stopped and a verified backup, apply it even when the database already has the v1 booking marker. The ordered `listing-gallery-v2` migration copies the existing cover without moving or re-uploading its asset. It resumes any remaining listings after interruption. The new release requires the v2 marker. See [delivery status](ROADMAP.md), [decisions](DECISIONS.md) and [operations](ops/README.md).

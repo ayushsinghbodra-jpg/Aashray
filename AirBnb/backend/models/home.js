@@ -27,6 +27,8 @@ const schema = new Schema(
       default: 'draft',
     },
     revision: { type: Number, default: 0 },
+    inventoryRevision: {type:Number,default:0},
+    photos: [{url:{type:String,required:true}, public_id:String, caption:{type:String,maxlength:180,default:''}}],
     photo: { url: String, public_id: String },
   },
   { timestamps: true }

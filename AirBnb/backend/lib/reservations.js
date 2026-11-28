@@ -43,7 +43,7 @@ async function confirm(user, input, secret) {
       // Serialize against archiving, suspension and changes to the listing terms.
       const home = await Home.findOneAndUpdate(
         { _id: input.homeId, status: 'published' },
-        { $inc: { revision: 1 } },
+        { $inc: { inventoryRevision: 1 } },
         { returnDocument: 'after', session }
       );
       requireThat(home, 'Listing is unavailable.', 404);

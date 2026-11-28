@@ -3,6 +3,7 @@ const Home = require('../models/home');
 const Booking = require('../models/booking');
 const { Night, Job, Audit } = require('../models/operations');
 const { field, integer, nights, today, requireThat } = require('../lib/domain');
+const { currentPhotos, planGallery } = require('../lib/gallery');
 const { upload } = require('../lib/media');
 exports.owned = async (req, res, next) => {
   req.home = await Home.findOne({
@@ -83,10 +84,7 @@ exports.save = async (req, res) => {
     timezone,
     status: b.status,
   };
-  requireThat(
-    req.file || req.home?.photo?.url || b.status === 'draft',
-    'Published listings need a photo.'
-  );
+  const plan = planGallery(req.home, b, Boolean(req.file));
   if (req.home)
     requireThat(
       ['draft', 'published'].includes(req.home.status),
@@ -94,7 +92,19 @@ exports.save = async (req, res) => {
       409
     );
   const staged = req.file ? await upload(req.file) : null;
-  if (staged) data.photo = staged.photo;
+  if (staged) {
+    const photo = {
+      ...staged.photo,
+      _id: new mongoose.Types.ObjectId(),
+      caption: plan.caption,
+    };
+    if (plan.mode === 'append') plan.photos.push(photo);
+    else plan.photos.unshift(photo);
+  }
+  data.photos = plan.photos;
+  data.photo = plan.photos.length
+    ? { url: plan.photos[0].url, public_id: plan.photos[0].public_id }
+    : null;
   await mongoose.connection.transaction(async (session) => {
     if (req.home) {
       const previous = await Home.findOneAndUpdate(
@@ -108,11 +118,11 @@ exports.save = async (req, res) => {
         { session }
       );
       requireThat(previous, 'Listing changed. Reload before editing.', 409);
-      if (staged && previous.photo?.public_id)
-        await Job.create(
-          [{ kind: 'media', payload: { public_id: previous.photo.public_id } }],
-          { session }
-        );
+      const retained = new Set(data.photos.map((p) => p.public_id));
+      await queueCleanup(
+        currentPhotos(previous).filter((p) => !retained.has(p.public_id)),
+        session
+      );
     } else await Home.create([{ ...data, hostId: req.user._id }], { session });
     if (staged) await Job.deleteOne({ _id: staged.cleanup }, { session });
   });
@@ -125,6 +135,7 @@ exports.formError = (err, req, res, next) => {
   const home = {
     _id: req.home?._id,
     revision: req.home?.revision,
+    photos: currentPhotos(req.home),
     houseName: b.houseName,
     location: b.location,
     description: b.description,
@@ -141,6 +152,14 @@ exports.formError = (err, req, res, next) => {
         : err.message,
   });
 };
+async function queueCleanup(photos, session) {
+  const ids = [...new Set(photos.map((p) => p.public_id).filter(Boolean))];
+  if (ids.length)
+    await Job.insertMany(
+      ids.map((public_id) => ({ kind: 'media', payload: { public_id } })),
+      { session, ordered: true }
+    );
+}
 exports.archive = async (req, res) => {
   await mongoose.connection.transaction(async (session) => {
     const home = await Home.findOneAndUpdate(
@@ -150,18 +169,14 @@ exports.archive = async (req, res) => {
         status: { $in: ['draft', 'published'] },
       },
       {
-        $set: { status: 'archived' },
+        $set: { status: 'archived', photos: [] },
         $unset: { photo: 1 },
         $inc: { revision: 1 },
       },
       { session }
     );
     requireThat(home, 'Listing is already inactive.', 409);
-    if (home.photo?.public_id)
-      await Job.create(
-        [{ kind: 'media', payload: { public_id: home.photo.public_id } }],
-        { session }
-      );
+    await queueCleanup(currentPhotos(home), session);
     await Audit.create(
       [{ actor: req.user._id, action: 'archive', subject: home._id }],
       { session }
@@ -182,7 +197,7 @@ exports.block = async (req, res) => {
   await mongoose.connection.transaction(async (session) => {
     const home = await Home.findOneAndUpdate(
       { _id: req.home._id, hostId: req.user._id, status: 'published' },
-      { $inc: { revision: 1 } },
+      { $inc: { inventoryRevision: 1 } },
       { session }
     );
     requireThat(home, 'Listing is unavailable.', 409);

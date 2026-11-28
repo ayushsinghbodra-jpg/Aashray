@@ -9,9 +9,9 @@ const parse = multer({
   limits: {
     files: 1,
     fileSize: 5 * 1024 * 1024,
-    fields: 12,
+    fields: 50,
     fieldSize: 8192,
-    parts: 14,
+    parts: 52,
   },
 }).single('photo');
 async function decode(buffer) {

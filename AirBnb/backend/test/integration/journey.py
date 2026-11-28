@@ -43,6 +43,14 @@ with sync_playwright() as pw:
     host.get_by_role("button",name="Save listing").click()
     expect(host.get_by_text("Palm House · published")).to_be_visible()
 
+    host.goto(edit_url)
+    positions = host.locator('[name^="position_"]')
+    expect(positions).to_have_count(2)
+    positions.nth(0).fill("2")
+    positions.nth(1).fill("1")
+    host.locator('[name^="caption_"]').nth(0).fill("Garden")
+    host.locator('[name^="caption_"]').nth(1).fill("Balcony")
+    host.get_by_role("button",name="Save listing").click()
     host.get_by_label("First blocked night").fill("2090-05-01")
     host.get_by_label("First available date after block").fill("2090-05-03")
     host.get_by_role("button", name="Block dates").click()
@@ -54,10 +62,23 @@ with sync_playwright() as pw:
 
     other = account("other@example.test", "host")
     assert other.goto(edit_url).status == 404
+    other.goto(origin + "/account")
+    csrf = other.locator('[name="_csrf"]').first.get_attribute("value")
+    denied = other.request.post(edit_url, headers={"Origin": origin}, multipart={
+        "_csrf":csrf, "status":"draft", "revision":"0", "houseName":"Other host change"
+    })
+    assert denied.status == 404
     guest = account("guest@example.test", "guest")
     assert guest.goto(edit_url).status == 403
     guest.goto(origin + "/homes")
     guest.get_by_role("link",name="Palm House").click()
+    guest.get_by_role("link",name="Open photo 1 of 2").click()
+    viewer = guest.get_by_role("dialog")
+    expect(viewer.get_by_role("img")).to_have_attribute("alt","Balcony")
+    viewer.get_by_role("button",name="Next photo").click()
+    expect(viewer.get_by_role("img")).to_have_attribute("alt","Garden")
+    guest.keyboard.press("Escape")
+    expect(viewer).to_be_hidden()
     guest.get_by_role("link",name="Choose dates").click()
     guest.get_by_label("Check-in").fill("2090-05-01")
     guest.get_by_label("Checkout").fill("2090-05-03")

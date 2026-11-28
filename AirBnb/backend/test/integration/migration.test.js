@@ -26,7 +26,14 @@ test('reviewed legacy migration detects overlaps before writing and is repeatabl
       a = oid(),
       b = oid();
     await db.collection('homes').insertMany([
-      { _id: home, price: 500 },
+      {
+        _id: home,
+        price: 500,
+        photo: {
+          url: 'https://example.test/old.jpg',
+          public_id: 'legacy/home',
+        },
+      },
       { _id: unowned, price: 200 },
     ]);
     const old = {
@@ -79,6 +86,22 @@ test('reviewed legacy migration detects overlaps before writing and is repeatabl
       'archived'
     );
     assert.equal((await migrate(db, manifest, true)).applied, true);
+    const converted = await db.collection('homes').findOne({ _id: home });
+    assert.equal(converted.photos[0].public_id, 'legacy/home');
+    assert.equal(String(converted.photos[0]._id), String(home));
+    // Simulate a partially completed gallery backfill after a v1 installation.
+    await db
+      .collection('schema_versions')
+      .deleteOne({ _id: 'listing-gallery-v2' });
+    await db
+      .collection('homes')
+      .updateOne({ _id: unowned }, { $unset: { photos: 1 } });
+    assert.equal((await migrate(db, {}, false)).galleryHomes, 1);
+    assert.equal((await migrate(db, {}, true)).galleryHomes, 1);
+    assert.deepEqual(
+      (await db.collection('homes').findOne({ _id: home })).photos,
+      converted.photos
+    );
     assert.deepEqual(await inspect(), {
       bookings: 2,
       occupied: 2,

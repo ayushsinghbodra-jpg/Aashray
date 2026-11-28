@@ -76,6 +76,7 @@ function createApp(store) {
     });
     next();
   });
+  app.get('/health/version',(req,res)=>res.json({release:process.env.RELEASE_ID || 'development'}));
   app.get('/health/live', (req, res) => res.sendStatus(200));
   app.get('/health/ready', async (req, res) => {
     try {
@@ -105,6 +106,7 @@ function createApp(store) {
         .join('\n') + '\n'
     );
   });
+  app.get('/gallery.js',(req,res)=>res.sendFile(path.join(frontend,'public/gallery.js')));
   app.get('/output.css', (req, res) =>
     res.sendFile(path.join(frontend, 'public/output.css'))
   );
@@ -282,7 +284,7 @@ async function start() {
   const hello = await db.admin().command({ hello: 1 });
   if (!hello.setName && hello.msg !== 'isdbgrid')
     throw Error('MongoDB transactions require a replica set');
-  if (!(await db.collection('schema_versions').findOne({ _id: 'booking-v1' })))
+  if (!(await db.collection('schema_versions').findOne({ _id: require('./scripts/migrate').galleryVersion })))
     throw Error('Run the inventory migration before starting');
   const store = new MongoStore({
     uri: process.env.MONGODB_URI,

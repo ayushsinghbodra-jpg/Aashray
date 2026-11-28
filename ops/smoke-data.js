@@ -5,3 +5,5 @@ db.bookings.insertOne({_id:bookingId,homeId,userId:new ObjectId(),status:'confir
   snapshot:{houseName:'Recovery fixture',currency:'INR',totalMinor:20000}});
 db.nights.insertMany(['2090-01-01','2090-01-02'].map(day=>({homeId,day,bookingId})));
 for(let i=0;i<200;i++)db.homes.insertOne({hostId:new ObjectId(),houseName:'Sample '+i,location:'Goa',nightlyMinor:10000,currency:'INR',status:'published',timezone:'Asia/Kolkata',capacity:2});
+const photos=['Balcony','Courtyard'].map(caption=>({_id:new ObjectId(),url:'https://example.test/'+caption,public_id:caption,caption}));
+db.homes.insertOne({_id:homeId,photos,photo:{url:photos[0].url,public_id:photos[0].public_id}});

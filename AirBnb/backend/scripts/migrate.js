@@ -7,7 +7,7 @@ const Home = require('../models/home'),
 const { Night } = require('../models/operations');
 const { nights, integer, field } = require('../lib/domain');
 const oid = (v) => new mongoose.Types.ObjectId(v);
-async function migrate(db, manifest = {}, apply = false) {
+async function migrateReservations(db, manifest, apply) {
   const versions = db.collection('schema_versions');
   if (await versions.findOne({ _id: 'booking-v1' }))
     return { applied: true, issues: [] };
@@ -135,6 +135,44 @@ async function migrate(db, manifest = {}, apply = false) {
   );
   return { ...result, applied: true };
 }
+const galleryVersion = 'listing-gallery-v2';
+async function migrate(db, manifest = {}, apply = false) {
+  const result = await migrateReservations(db, manifest, apply);
+  if (result.issues.length) return result;
+  const versions = db.collection('schema_versions');
+  if (await versions.findOne({ _id: galleryVersion })) return result;
+  const homes = db.collection('homes');
+  const missing = { photos: { $exists: false } };
+  const galleryHomes = await homes.countDocuments(missing);
+  if (!apply) return { ...result, applied: false, galleryHomes };
+  // Atomic per listing; an interrupted run only visits remaining records.
+  await homes.updateMany(missing, [
+    {
+      $set: {
+        photos: {
+          $cond: [
+            { $eq: [{ $type: '$photo.url' }, 'string'] },
+            [
+              {
+                _id: '$_id',
+                url: '$photo.url',
+                public_id: '$photo.public_id',
+                caption: '',
+              },
+            ],
+            [],
+          ],
+        },
+      },
+    },
+  ]);
+  await versions.updateOne(
+    { _id: galleryVersion },
+    { $set: { appliedAt: new Date() } },
+    { upsert: true }
+  );
+  return { ...result, applied: true, galleryHomes };
+}
 async function main() {
   const file = process.argv.find((a) => a.startsWith('--manifest='))?.slice(11);
   const manifest = file ? JSON.parse(fs.readFileSync(file, 'utf8')) : {};
@@ -157,4 +195,4 @@ if (require.main === module)
       process.exitCode = 1;
     })
     .finally(() => mongoose.disconnect());
-module.exports = { migrate };
+module.exports = { migrate, galleryVersion };

@@ -7,5 +7,17 @@
 <label>Nightly rate in INR<input name="price" type="number" min="0.01" max="9999999.99" step="0.01" value="<%= home.priceInput ?? (home.nightlyMinor?home.nightlyMinor/100:'') %>" required></label>
 <label>Maximum guests<input name="capacity" type="number" min="1" max="50" value="<%= home.capacity||1 %>" required></label>
 <label>Local time zone<input name="timezone" value="<%= home.timezone||'Asia/Kolkata' %>" required></label>
-<label>Listing photo (JPEG or PNG, up to 5 MB)<input name="photo" type="file" accept="image/jpeg,image/png"></label>
+<fieldset><legend>Photo gallery</legend>
+<% const photos=home.photos?.length?home.photos:home.photo?.url?[{...home.photo,_id:home._id}]:[]; if(photos.length){ %>
+<p>The first position is the cover. Use different positions for photos you keep.</p>
+<% photos.forEach((photo,i)=>{ %><fieldset><legend>Photo <%= i+1 %></legend>
+<img class="w-32 rounded" src="<%= photo.url %>" alt="<%= photo.caption || 'Listing photo '+(i+1) %>">
+<label>Position <input type="number" name="position_<%= photo._id %>" min="1" max="12" value="<%= i+1 %>"></label>
+<label>Caption <input name="caption_<%= photo._id %>" maxlength="180" value="<%= photo.caption || '' %>"></label>
+<label><input type="checkbox" name="remove_<%= photo._id %>"> Remove this photo</label>
+</fieldset><% }); %>
+<label>When uploading a photo<select name="uploadMode"><option value="append">Add to gallery</option><option value="replace">Replace first retained photo</option></select></label>
+<% } %>
+<label>New photo (JPEG or PNG, up to 5 MB)<input name="photo" type="file" accept="image/jpeg,image/png"></label>
+<label>New photo caption<input name="newCaption" maxlength="180"></label></fieldset>
 <label>Publication status<select name="status"><option value="draft">Draft</option><option value="published" <%= home.status==='published'?'selected':'' %>>Published</option></select></label><button>Save listing</button></form><%- include('../partials/end') %>
