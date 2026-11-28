@@ -5,7 +5,7 @@ const MongoDbStore=require('connect-mongodb-session')(session);
 const {default:mongoose}=require('mongoose');
 const multer=require('multer');
 require('dotenv').config();
-const DbPath=process.env.MONGODB_URI || "mongodb+srv://root:root@airbnb-cluster.hhfgjl1.mongodb.net/?appName=airbnb-cluster";
+const DbPath=process.env.MONGODB_URI;
 //Local Module;
 const storeRouter = require("./Routes/storeRouter")
 const hostRouter = require("./Routes/hostRouter")
