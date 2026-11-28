@@ -1,151 +1,201 @@
+const mongoose = require('mongoose');
 const Home = require('../models/home');
-const fs = require('fs');
-const path = require('path');
-const uploadImage = require('../utils/uploadImage.js');
-exports.getAddHome=(req,res,next)=>{
-    res.render('host/edit-home',{
-        pageTitle:'Add Home To Airbnb',
-        currentPage:'addHome',
-        editing:false,
-        isLoggedIn:req.isLoggedIn,
-        user:req.user,
-        userType:res.locals.userType,
-    });
+const Booking = require('../models/booking');
+const { Night, Job, Audit } = require('../models/operations');
+const { field, integer, nights, today, requireThat } = require('../lib/domain');
+const { upload } = require('../lib/media');
+exports.owned = async (req, res, next) => {
+  req.home = await Home.findOne({
+    _id: req.params.homeId,
+    hostId: req.user._id,
+  });
+  requireThat(req.home, 'Listing not found.', 404);
+  next();
 };
-exports.getEditHome=(req,res,next)=>{
-    const homeId=req.params.homeId;
-    const editing=req.query.editing === "true";
-    Home.findById(homeId).then(home=>{
-        if(!home){
-            return res.redirect('/host/host-home-list');
-        }
-        res.render('host/edit-home',{
-            pageTitle:'Edit Home',
-            currentPage:'host-homes',
-            editing:editing,
-            isLoggedIn:req.isLoggedIn,
-            user:req.user,
-            userType:res.locals.userType,
-            home:home
-        });
-    });
+exports.form = (req, res) =>
+  res.render('host/edit-home', { home: req.home || {} });
+exports.dashboard = async (req, res) => {
+  const page = integer(req.query.page || 1, 1, 10000);
+  const [homes, arrivals, blocks] = await Promise.all([
+    Home.find({ hostId: req.user._id })
+      .sort({ _id: -1 })
+      .skip((page - 1) * 20)
+      .limit(20),
+    Booking.find({
+      hostId: req.user._id,
+      status: 'confirmed',
+      checkOutDate: { $gte: new Date(Date.now() - 86400000) },
+    })
+      .sort({ checkInDate: 1 })
+      .skip((page - 1) * 20)
+      .limit(20),
+    Night.aggregate([
+      {
+        $match: {
+          bookingId: null,
+          day: {
+            $gte: new Date(Date.now() - 86400000).toISOString().slice(0, 10),
+          },
+        },
+      },
+      {
+        $lookup: {
+          from: 'homes',
+          localField: 'homeId',
+          foreignField: '_id',
+          as: 'home',
+        },
+      },
+      { $match: { 'home.hostId': req.user._id } },
+      { $sort: { day: 1 } },
+      { $skip: (page - 1) * 20 },
+      { $limit: 20 },
+    ]),
+  ]);
+  res.render('host/host-home-list', { homes, arrivals, blocks, page });
 };
-exports.getHostHomes=(req,res,next)=>{
-    Home.find().then(registeredHomes=>{
-        res.render('host/host-home-list',{
-            pageTitle:'Host Homes List',   
-            currentPage:'host-homes',
-            isLoggedIn:req.isLoggedIn,
-            user:req.user,
-            userType:res.locals.userType,
-            registeredHomes:registeredHomes
-        });
-    });
-};
-exports.postAddHome=async(req,res,next)=>{
-    try {
-        const {houseName,price,location,rating,description}=req.body;
-        if(!req.file){
-            return res.status(422).send('No image provided');
-        }
-        const uploadedImage = await uploadImage(
-            'airbnb_clone',
-            req.file.path
+exports.save = async (req, res) => {
+  const b = req.body;
+  const nightly = field(b.price, 12);
+  requireThat(
+    /^\d{1,7}(\.\d{1,2})?$/.test(nightly),
+    'Enter a positive nightly price in INR with up to two decimal places.'
+  );
+  const nightlyMinor = Math.round(Number(nightly) * 100);
+  requireThat(nightlyMinor > 0, 'Nightly price must be positive.');
+  const timezone = field(b.timezone, 80);
+  try {
+    new Intl.DateTimeFormat('en', { timeZone: timezone });
+  } catch {
+    requireThat(false, 'Enter a valid IANA time zone.');
+  }
+  requireThat(
+    ['draft', 'published'].includes(b.status),
+    'Choose draft or published.'
+  );
+  const data = {
+    houseName: field(b.houseName, 120),
+    description: field(b.description || '', 3000, false),
+    location: field(b.location, 160),
+    capacity: integer(b.capacity, 1, 50),
+    nightlyMinor,
+    currency: 'INR',
+    timezone,
+    status: b.status,
+  };
+  requireThat(
+    req.file || req.home?.photo?.url || b.status === 'draft',
+    'Published listings need a photo.'
+  );
+  if (req.home)
+    requireThat(
+      ['draft', 'published'].includes(req.home.status),
+      'Archived or suspended listings cannot be edited.',
+      409
+    );
+  const staged = req.file ? await upload(req.file) : null;
+  if (staged) data.photo = staged.photo;
+  await mongoose.connection.transaction(async (session) => {
+    if (req.home) {
+      const previous = await Home.findOneAndUpdate(
+        {
+          _id: req.home._id,
+          hostId: req.user._id,
+          revision: integer(b.revision, 0, Number.MAX_SAFE_INTEGER),
+          status: { $in: ['draft', 'published'] },
+        },
+        { $set: data, $inc: { revision: 1 } },
+        { session }
+      );
+      requireThat(previous, 'Listing changed. Reload before editing.', 409);
+      if (staged && previous.photo?.public_id)
+        await Job.create(
+          [{ kind: 'media', payload: { public_id: previous.photo.public_id } }],
+          { session }
         );
-        // Delete local image file after Cloudinary upload
-        fs.unlink(req.file.path, (err) => {
-            if (err) console.error('Error deleting local image:', err);
-        });
-        const home = new Home({
-            houseName,
-            price,
-            location,
-            rating,
-            description,
-            photo: {
-                url: uploadedImage.secure_url,
-                public_id: uploadedImage.public_id
-            }
-        });
-        home.save().then(()=>{
-            res.redirect('/host/host-home-list');
-        }).catch((err)=>{
-            console.error('Error saving home:', err);
-            res.status(500).send('Error saving home');
-        });
-    } catch (error) {
-        console.error('Error in postAddHome:', error);
-        res.status(500).send(error.message);
-    }
+    } else await Home.create([{ ...data, hostId: req.user._id }], { session });
+    if (staged) await Job.deleteOne({ _id: staged.cleanup }, { session });
+  });
+  res.redirect(303, '/host/host-home-list');
 };
-exports.postEditHome=async(req,res,next)=>{
-    try {
-        const {id , houseName,price,location,rating,description}=req.body;
-    Home.findById(id).then(async(home)=>{
-        if(!home){
-            return res.redirect('/host/host-home-list');
-        }
-        home.houseName=houseName;
-        home.price=price;
-        home.location=location;
-        home.rating=rating;
-        home.description=description;
-        if(req.file){
-            if(home.photo){
-                const filename = home.photo.split('/').pop();
-                const oldPhotoPath = path.join(__dirname, '..', '..', 'frontend', 'public', 'images', filename);
-                fs.unlink(oldPhotoPath,(err)=>{
-                    if(err) console.log('Error while deleting the photo',err);
-                });
-            }
-            const uploadedImage = await uploadImage(
-                "airbnb_clone",
-                req.file.path
-            );
-            // Delete local image file after Cloudinary upload
-            fs.unlink(req.file.path, (err) => {
-                if (err) console.error('Error deleting local image:', err);
-            });
-            home.photo = {
-                url: uploadedImage.secure_url,
-                public_id: uploadedImage.public_id
-            };
-        };
-        home.save().then((result)=>{
-            console.log('Home Updated Successfully',result);
-            res.redirect('/host/host-home-list');
-        }).catch((err)=>{
-            console.error('Error updating home:', err);
-            res.status(500).send('Error updating home');
-        });
-        }).catch((err)=>{
-            console.error('Error finding home:', err);
-            res.status(500).send('Error finding home');
-        });
-    } catch (error) {
-        console.error('Error in postEditHome:', error);
-        res.status(500).send(error.message);
-    }
+exports.formError = (err, req, res, next) => {
+  if (![422, 503].includes(err.status) && err.name !== 'MulterError')
+    return next(err);
+  const b = req.body || {};
+  const home = {
+    _id: req.home?._id,
+    revision: req.home?.revision,
+    houseName: b.houseName,
+    location: b.location,
+    description: b.description,
+    priceInput: b.price,
+    capacity: b.capacity,
+    timezone: b.timezone,
+    status: b.status,
+  };
+  res.status(err.status || 422).render('host/edit-home', {
+    home,
+    error:
+      err.name === 'MulterError'
+        ? 'Image exceeds the upload limits.'
+        : err.message,
+  });
 };
-exports.postDeleteHome=(req,res,next)=>{
-    const homeId=req.params.homeId;
-    Home.findById(homeId).then((home)=>{
-        if(!home){
-            return res.redirect('/host/host-home-list');
-        }
-        // Delete photo file if exists
-        if(home.photo){
-            const filename = home.photo.split('/').pop();
-            const photoPath = path.join(__dirname, '..', '..', 'frontend', 'public', 'images', filename);
-            fs.unlink(photoPath,(err)=>{
-                if(err) console.log('Error while deleting the photo file',err);
-            });
-        }
-        return Home.findByIdAndDelete(homeId);
-    }).then(()=>{
-        console.log('Home Deleted Successfully');
-        res.redirect('/host/host-home-list');
-    }).catch((err)=>{
-        console.log('Error while deleting the home',err);
-    });
+exports.archive = async (req, res) => {
+  await mongoose.connection.transaction(async (session) => {
+    const home = await Home.findOneAndUpdate(
+      {
+        _id: req.home._id,
+        hostId: req.user._id,
+        status: { $in: ['draft', 'published'] },
+      },
+      {
+        $set: { status: 'archived' },
+        $unset: { photo: 1 },
+        $inc: { revision: 1 },
+      },
+      { session }
+    );
+    requireThat(home, 'Listing is already inactive.', 409);
+    if (home.photo?.public_id)
+      await Job.create(
+        [{ kind: 'media', payload: { public_id: home.photo.public_id } }],
+        { session }
+      );
+    await Audit.create(
+      [{ actor: req.user._id, action: 'archive', subject: home._id }],
+      { session }
+    );
+  });
+  res.redirect(303, '/host/host-home-list');
+};
+exports.block = async (req, res) => {
+  const days = nights(req.body.start, req.body.end);
+  requireThat(
+    days[0] >= today(req.home.timezone),
+    'Choose current or future dates.'
+  );
+  requireThat(
+    ['block', 'release'].includes(req.body.action),
+    'Unknown calendar operation.'
+  );
+  await mongoose.connection.transaction(async (session) => {
+    const home = await Home.findOneAndUpdate(
+      { _id: req.home._id, hostId: req.user._id, status: 'published' },
+      { $inc: { revision: 1 } },
+      { session }
+    );
+    requireThat(home, 'Listing is unavailable.', 409);
+    if (req.body.action === 'release')
+      await Night.deleteMany(
+        { homeId: home._id, day: { $in: days }, bookingId: null },
+        { session }
+      );
+    else
+      await Night.insertMany(
+        days.map((day) => ({ homeId: home._id, day })),
+        { session, ordered: true }
+      );
+  });
+  res.redirect(303, '/host/host-home-list');
 };

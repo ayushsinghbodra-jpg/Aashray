@@ -1,0 +1,5 @@
+<%- include('../partials/start',{pageTitle:'Account access'}) %><h1><%= kind==='verify'?'Verify your email':'Password recovery' %></h1>
+<form method="post" action="<%= action %>"><%- include('../partials/csrf') %>
+<% if(kind==='forgot'){ %><label>Account email<input type="email" name="email" required></label><% } %>
+<% if(kind==='reset'){ %><label>New password<input type="password" name="password" minlength="12" autocomplete="new-password" required></label><% } %>
+<button><%= kind==='verify'?'Confirm email':kind==='forgot'?'Send recovery link':'Set password' %></button></form><%- include('../partials/end') %>

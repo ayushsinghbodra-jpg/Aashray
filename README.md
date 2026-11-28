@@ -1,399 +1,60 @@
-# AirBnb Clone
+# Stays
+A server-rendered vacation rental application. Hosts publish individual homes, set capacity and block nights. Guests can search by town, dates and party size, review an INR quote, reserve a home and cancel before local check-in. Payment is arranged outside the application. Each receipt retains the agreed listing details, total and cancellation policy.
 
-A full-stack web application that replicates the core functionality of Airbnb, built with Node.js, Express, MongoDB, and EJS templating.
+## Local start
 
-## 📋 Table of Contents
+Use Node 22, npm, ImageMagick with the `convert` command, and a MongoDB replica set. Run these commands from the repository root.
 
-- [Features](#features)
-- [Tech Stack](#tech-stack)
-- [Project Structure](#project-structure)
-- [Installation](#installation)
-- [Environment Variables](#environment-variables)
-- [Running the Application](#running-the-application)
-- [API Routes](#api-routes)
-- [Database Schema](#database-schema)
-- [File Upload](#file-upload)
-- [Authentication](#authentication)
-- [Booking System](#booking-system)
-- [Contributing](#contributing)
-
-## ✨ Features
-
-### User Authentication
-- User signup and login with email/password
-- Password hashing using bcryptjs
-- Session-based authentication with MongoDB session store
-- Guest and Host user types
-
-### Guest Features
-- Browse all available homes with images, location, price, and rating
-- View detailed home information
-- Add/remove homes to/from favorites
-- Book homes with date range and guest count
-- View booking history and cancel bookings
-
-### Host Features
-- Create new property listings
-- Upload property photos
-- Edit property details
-- Delete property listings
-- View incoming bookings
-
-### Booking System
-- Book homes with date picker
-- Automatic price calculation based on number of nights
-- Booking status tracking (confirmed/cancelled)
-- Cancel bookings with status updates
-- Booking history with all details
-
-### Favorites System
-- Add homes to favorites list
-- Remove homes from favorites
-- View complete favorites list
-- Persistent storage using MongoDB
-
-## 🛠️ Tech Stack
-
-### Backend
-- **Node.js** - JavaScript runtime
-- **Express.js** (v5.2.1) - Web framework
-- **MongoDB** - NoSQL database (Atlas Cloud)
-- **Mongoose** (v9.6.3) - MongoDB ODM
-- **Express-Session** - Session management
-- **Multer** (v2.1.1) - File upload handling
-- **Bcryptjs** (v3.0.3) - Password hashing
-- **Express-Validator** (v7.3.2) - Input validation
-- **dotenv** - Environment variables
-
-### Frontend
-- **EJS** - Templating engine
-- **Tailwind CSS** - Utility-first CSS framework
-- **HTML5** - Markup language
-- **JavaScript** - Client-side scripting
-- **PostCSS** - CSS processing
-- **SVG Icons** - Lightweight, scalable icons
-- **CSS Animations** - Smooth transitions and effects
-
-### Database
-- **MongoDB Atlas** - Cloud database service
-- **Connect-MongoDB-Session** - Session store
-
-## 📁 Project Structure
-
-```
-AirBnb_clone/
-├── AirBnb/
-│   ├── backend/
-│   │   ├── Controllers/
-│   │   │   ├── authController.js      # Authentication logic
-│   │   │   ├── storeController.js     # Guest operations
-│   │   │   ├── hostController.js      # Host operations
-│   │   │   ├── bookingController.js   # Booking logic
-│   │   │   └── error.js               # Error handling
-│   │   ├── models/
-│   │   │   ├── user.js                # User schema
-│   │   │   ├── home.js                # Home/Property schema
-│   │   │   └── booking.js             # Booking schema
-│   │   ├── Routes/
-│   │   │   ├── authRouter.js          # Auth routes
-│   │   │   ├── storeRouter.js         # Guest routes
-│   │   │   └── hostRouter.js          # Host routes
-│   │   ├── utils/
-│   │   │   └── pathUtil.js            # Path utilities
-│   │   ├── app.js                     # Express server
-│   │   ├── package.json               # Dependencies
-│   │   ├── .env                       # Environment variables
-│   │   └── .gitignore                 # Git ignore rules
-│   ├── frontend/
-│   │   ├── views/
-│   │   │   ├── store/
-│   │   │   │   ├── index.ejs          # Homepage
-│   │   │   │   ├── home-list.ejs      # Browse homes
-│   │   │   │   ├── home-detail.ejs    # Home details
-│   │   │   │   ├── reserve.ejs        # Booking form
-│   │   │   │   ├── bookings.ejs       # My bookings
-│   │   │   │   └── favourite-list.ejs # Favorites page
-│   │   │   ├── host/
-│   │   │   │   ├── host-home-list.ejs # Host listings
-│   │   │   │   └── edit-home.ejs      # Edit property
-│   │   │   ├── auth/
-│   │   │   │   ├── login.ejs          # Login page
-│   │   │   │   └── signup.ejs         # Signup page
-│   │   │   ├── partials/
-│   │   │   │   ├── head.ejs           # HTML head
-│   │   │   │   ├── nav.ejs            # Navigation bar
-│   │   │   │   ├── favourite.ejs      # Favorite button
-│   │   │   │   └── errors.ejs         # Error messages
-│   │   │   └── 404.ejs                # 404 page
-│   │   ├── public/
-│   │   │   ├── output.css             # Compiled Tailwind CSS
-│   │   │   └── images/                # Uploaded property photos
-│   │   ├── input.css                  # Tailwind input
-│   │   ├── tailwind.config.js         # Tailwind config
-│   │   ├── postcss.config.js          # PostCSS config
-│   │   └── package.json               # Frontend dependencies
-│   └── README.md                      # Project documentation
-└── .gitignore                         # Git ignore rules
-```
-
-## 🚀 Installation
-
-### Prerequisites
-- Node.js (v14 or higher)
-- npm or yarn
-- MongoDB Atlas account (or local MongoDB)
-
-### Step 1: Clone the Repository
 ```bash
-git clone <repository-url>
-cd AirBnb_clone/AirBnb_clone/AirBnb
+docker compose up -d --wait mongo
+npm ci --prefix AirBnb/backend
+npm ci --prefix AirBnb/frontend
+npm run build --prefix AirBnb/frontend
+cd AirBnb/backend
+cp ../.env.example .env
 ```
 
-### Step 2: Backend Setup
+Set a random session secret of at least 32 characters, a Cloudinary account, a Resend API key and verified sender in the local environment file. Set the public origin to the exact browser origin. The example connects to the development replica set on loopback. Keep the development database private. Use separate accounts, an authenticated managed replica set and HTTPS for production.
+
 ```bash
-cd backend
-npm install
-```
-
-### Step 3: Frontend Setup
-```bash
-cd ../frontend
-npm install
-```
-
-### Step 4: Configure Environment Variables
-Create a `.env` file in the `backend` folder (see Environment Variables section)
-
-## ⚙️ Environment Variables
-
-Create a `.env` file in the `backend` directory with these variables:
-
-```env
-# MongoDB Database Configuration
-MONGODB_URI=mongodb+srv://username:password@cluster.mongodb.net/?appName=airbnb-cluster
-
-# Session Configuration
-SESSION_SECRET=your_secret_key_here
-
-# Server Configuration
-PORT=3000
-NODE_ENV=development
-
-# File Upload Configuration
-MAX_FILE_SIZE=5242880
-ALLOWED_IMAGE_TYPES=image/png,image/jpg,image/jpeg
-
-# Session Configuration
-SESSION_MAX_AGE=86400000
-SESSION_COLLECTION=sessions
-```
-
-### Getting MongoDB Connection String
-1. Go to [MongoDB Atlas](https://www.mongodb.com/cloud/atlas)
-2. Create an account and cluster
-3. Click "Connect" and select "Drivers"
-4. Copy the connection string
-5. Replace `<password>` and `<username>` with your credentials
-
-## ▶️ Running the Application
-
-### Backend Server
-```bash
-cd backend
+npm run migrate
+npm run migrate -- --apply
 npm start
-# or for development with auto-reload
-npx nodemon app.js
 ```
 
-The backend will run on `http://localhost:3000`
+Open `http://localhost:3000`. Sign up, follow the email verification link and create a listing or search for dates. A host can also reserve another host's listing. Signup, login, recovery and verification are under `/auth`. Account support is at `/account`. The host dashboard is at `/host/host-home-list`. Both days and rates are interpreted in the listing's time zone and currency.
 
-### Frontend
-The frontend is served by the Express server (no separate server needed)
+## Existing installations
 
-### Access the Application
-- Open browser and go to `http://localhost:3000`
+Stop old writers and back up the database before applying the migration. Run the dry run first. Legacy homes without reviewed ownership are archived. Existing bookings require an explicit receipt review. Resolve every overlapping confirmed stay with the affected people before rollout. No migration can reconstruct a past quote from today's price. The migration performs no writes if the preflight reports a conflict. It can resume completed booking transactions after interruption. Start a single migration process with writes offline.
 
-## 🛣️ API Routes
+For an existing installation, pass `--manifest=/private/review.json` to the dry run and apply commands. The manifest maps original MongoDB IDs to decisions. Keep the reviewed file outside source control.
 
-### Authentication Routes (`/auth`)
-- `GET /auth/signup` - Signup page
-- `POST /auth/signup` - Register new user
-- `GET /auth/login` - Login page
-- `POST /auth/login` - Authenticate user
-- `GET /auth/logout` - Logout user
-
-### Store Routes (Guest) (`/`)
-- `GET /` - Homepage with all homes
-- `GET /homes` - Browse homes
-- `GET /homes/:homeId` - Home details
-- `GET /book/:homeId` - Booking form
-- `POST /book` - Create booking
-- `GET /bookings` - My bookings
-- `POST /bookings/:bookingId/cancel` - Cancel booking
-- `GET /favourites` - My favorites
-- `POST /favourites` - Add to favorites
-- `POST /favourites/delete/:homeId` - Remove from favorites
-
-### Host Routes (`/host`)
-- `GET /host/homes` - My listings
-- `GET /host/add-home` - Add home form
-- `POST /host/add-home` - Create new home
-- `GET /host/edit-home/:homeId` - Edit form
-- `POST /host/edit-home/:homeId` - Update home
-- `POST /host/delete-home/:homeId` - Delete home
-
-## 💾 Database Schema
-
-### User Model
-```javascript
+```json
 {
-  firstName: String,
-  lastName: String,
-  email: String (unique),
-  password: String (hashed),
-  userType: String (guest/host),
-  favourites: [ObjectId] (references to Home)
+  "homes": {
+    "<listing-id>": {"hostId":"<verified-host-id>","currency":"INR","nightlyMinor":300000,"capacity":2,"timezone":"Asia/Kolkata"}
+  },
+  "bookings": {
+    "<booking-id>": {"houseName":"Original listing name","location":"Original location","currency":"INR","nightlyMinor":300000,"totalMinor":600000,"cancelBeforeDay":"2090-01-01","policy":"Original agreed cancellation terms"}
+  }
 }
 ```
 
-### Home Model
-```javascript
-{
-  houseName: String,
-  location: String,
-  rating: Number,
-  price: Number (per night),
-  photo: String (URL),
-  description: String,
-  hostId: ObjectId (reference to User)
-}
-```
+Reviewed homes become drafts. Verify photos and publish from each owner's dashboard. Existing accounts can request verification under Account. Existing sessions are replaced at the next login. The migration creates the inventory uniqueness constraint and records the schema version. Run `node scripts/check-inventory.js` against the isolated restored database and again during the offline cutover.
 
-### Booking Model
-```javascript
-{
-  userId: ObjectId (reference to User),
-  homeId: ObjectId (reference to Home),
-  checkInDate: Date,
-  checkOutDate: Date,
-  numberOfGuests: Number,
-  totalPrice: Number,
-  bookingDate: Date (default: now),
-  status: String (confirmed/cancelled)
-}
-```
+## Verification
 
-## 📤 File Upload
+Run `npm test` from the backend for quote/date, view, image and permission checks. The integration suite requires a disposable replica set, Python Playwright and Chromium. It generates unique test database names and removes only those databases.
 
-### Photo Upload
-- **Field Name:** `photo`
-- **Allowed Types:** PNG, JPG, JPEG
-- **Storage Location:** `frontend/public/images/`
-- **URL Path:** `/uploads/filename.jpg`
-- **Max Size:** 5MB (configurable in .env)
-
-### Upload Process
-1. User selects image from form
-2. Multer validates file type and saves to disk
-3. Filename is stored in database as relative URL
-4. Images are served via Express static middleware
-
-## 🎨 Animations & Icons
-
-### SVG Icons
-The application includes a collection of SVG icons for better visual representation:
-- **📍 Location Icon** - Mark property locations
-- **⭐ Star Icon** - Display ratings (1-5 stars)
-- **👥 Users Icon** - Show number of guests
-- **📅 Calendar Icon** - Date selection and booking dates
-- **❤️ Heart Icon** - Favorites button
-- **✓ Check Icon** - Confirmation and status indicators
-- **🏠 Home Icon** - Property and homepage indicators
-
-### CSS Animations
-Smooth animations and transitions enhance user experience:
-- **Hover Effects** - Button and card hover animations
-- **Fade Transitions** - Smooth page transitions
-- **Loading States** - Visual feedback for user actions
-- **Icon Animations** - SVG icon animations on interaction
-- **Form Transitions** - Smooth form input focus states
-- **Button Interactions** - Scale and shadow effects on hover/click
-
-### Tailwind CSS Utilities
-- Transition utilities for smooth effects
-- Opacity changes for visual hierarchy
-- Transform effects for interactive elements
-- Shadow effects for depth perception
-
-## 🔐 Authentication
-
-### Password Security
-- Passwords hashed with bcryptjs (12 salt rounds)
-- Never stored in plain text
-- Verified during login
-
-### Session Management
-- Session data stored in MongoDB
-- Minimal data in session (userId, userEmail, userType)
-- Full user object fetched from database on each request
-- Cookies are httpOnly for security
-- 24-hour session expiration
-
-## 📅 Booking System
-
-### Booking Flow
-1. Guest browses homes
-2. Clicks "Book" on desired home
-3. Fills check-in date, check-out date, number of guests
-4. System calculates total price (nights × price/night)
-5. Booking is created in database with "confirmed" status
-6. User can view booking in "My Bookings"
-7. User can cancel booking (status changes to "cancelled")
-
-### Validation
-- Check-out date must be after check-in date
-- At least 1 guest required
-- Total price calculated automatically
-
-## 🤝 Contributing
-
-1. Fork the repository
-2. Create a feature branch (`git checkout -b feature/AmazingFeature`)
-3. Commit changes (`git commit -m 'Add AmazingFeature'`)
-4. Push to branch (`git push origin feature/AmazingFeature`)
-5. Open a Pull Request
-
-## 📝 License
-
-This project is licensed under the ISC License - see the LICENSE file for details.
-
-## 🆘 Troubleshooting
-
-### MongoDB Connection Issues
-- Verify MongoDB Atlas cluster is running
-- Check connection string in `.env`
-- Ensure IP whitelist includes your IP address
-
-### File Upload Errors
-- Check if `frontend/public/images/` directory exists
-- Verify image file type is PNG, JPG, or JPEG
-- Check file size is under 5MB
-
-### Session Not Persisting
-- Ensure MongoDB session store is connected
-- Check browser cookies are enabled
-- Verify `.env` variables are correct
-
-### Port Already in Use
 ```bash
-# Change PORT in .env file
-PORT=3001
+python3 -m pip install playwright==1.55.0
+python3 -m playwright install chromium
+TEST_MONGODB_URI='mongodb://127.0.0.1:27017/?replicaSet=rs0' npm run test:integration
 ```
 
-## 📧 Contact & Support
+CI builds the CSS, runs unit and replica-set tests, drives a mobile-size Chromium guest/host journey, builds the container and performs a restart and restore smoke test. Browser tests use an isolated test inbox and a Cloudinary adapter. Verify actual email delivery and upload against staging provider accounts before promoting a release. Dependency scanning requires registry access.
 
-For issues or questions, please open an issue in the repository.
+## Release and operations
 
----
-
-**Happy Coding! 🎉**
+See [the operations guide](ops/README.md) for staging, promotion, alerts, support, backups and rollback. The repository does not contain production credentials or an assigned deployment target.

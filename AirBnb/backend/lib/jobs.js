@@ -1,0 +1,63 @@
+const { randomUUID } = require('node:crypto');
+const { Job } = require('../models/operations');
+const cloud = require('../config/cloudinary');
+async function deliver(job) {
+  const p = job.payload;
+  if (job.kind === 'media') {
+    const result = await cloud.uploader.destroy(p.public_id, {
+      invalidate: true,
+    });
+    if (!['ok', 'not found'].includes(result.result))
+      throw Error('Media cleanup incomplete');
+    return;
+  }
+  if (p.expires && new Date(p.expires) <= new Date()) return;
+  const response = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    signal: AbortSignal.timeout(15000),
+    headers: {
+      Authorization: 'Bearer ' + process.env.RESEND_API_KEY,
+      'Content-Type': 'application/json',
+      'Idempotency-Key': job.id,
+    },
+    body: JSON.stringify({
+      from: process.env.MAIL_FROM,
+      to: [p.to],
+      subject: p.subject,
+      text: p.text,
+    }),
+  });
+  if (!response.ok) throw Error('Mail provider rejected delivery');
+}
+async function tick() {
+  const lease = randomUUID();
+  const job = await Job.findOneAndUpdate(
+    { due: { $lte: new Date() } },
+    {
+      $set: { lease, due: new Date(Date.now() + 300000) },
+      $inc: { attempts: 1 },
+    },
+    { sort: { due: 1 }, returnDocument: 'after' }
+  );
+  if (!job) return;
+  try {
+    await deliver(job);
+    await Job.deleteOne({ _id: job._id, lease });
+  } catch {
+    console.error(
+      JSON.stringify({ event: 'delivery_failed', kind: job.kind, job: job.id })
+    );
+    await Job.updateOne(
+      { _id: job._id, lease },
+      {
+        $set: {
+          due: new Date(
+            Date.now() +
+              Math.min(3600000, 1000 * 2 ** Math.min(job.attempts, 12))
+          ),
+        },
+      }
+    );
+  }
+}
+module.exports = { tick };

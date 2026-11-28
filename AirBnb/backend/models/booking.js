@@ -1,42 +1,46 @@
-const mongoose = require('mongoose');
-
-const bookingSchema = mongoose.Schema({
-    userId: {
-        type: mongoose.Schema.Types.ObjectId,
-        ref: 'User',
-        required: true
+const { Schema, model } = require('mongoose');
+const oid = Schema.Types.ObjectId;
+const schema = new Schema({
+  userId: { type: oid, required: true, ref: 'User' },
+  homeId: { type: oid, required: true, ref: 'Home' },
+  hostId: { type: oid, required: true },
+  checkInDate: { type: Date, required: true },
+  checkOutDate: { type: Date, required: true },
+  numberOfGuests: {
+    type: Number,
+    min: 1,
+    max: 50,
+    validate: Number.isSafeInteger,
+    required: true,
+  },
+  bookingDate: { type: Date, default: Date.now },
+  status: { type: String, enum: ['confirmed', 'cancelled'], required: true },
+  requestKey: String,
+  snapshot: {
+    houseName: { type: String, required: true },
+    location: { type: String, required: true },
+    nightlyMinor: {
+      type: Number,
+      required: true,
+      min: 1,
+      validate: Number.isSafeInteger,
     },
-    homeId: {
-        type: mongoose.Schema.Types.ObjectId,
-        ref: 'Home',
-        required: true
+    totalMinor: {
+      type: Number,
+      required: true,
+      min: 1,
+      validate: Number.isSafeInteger,
     },
-    checkInDate: {
-        type: Date,
-        required: true
-    },
-    checkOutDate: {
-        type: Date,
-        required: true
-    },
-    totalPrice: {
-        type: Number,
-        required: true
-    },
-    numberOfGuests: {
-        type: Number,
-        required: true,
-        default: 1
-    },
-    bookingDate: {
-        type: Date,
-        default: Date.now
-    },
-    status: {
-        type: String,
-        enum: ['pending', 'confirmed', 'cancelled'],
-        default: 'confirmed'
-    }
+    currency: { type: String, enum: ['INR'], required: true },
+    timezone: { type: String, required: true },
+    cancelBeforeDay: { type: String, required: true },
+    policy: { type: String, required: true },
+  },
 });
-
-module.exports = mongoose.model('Booking', bookingSchema);
+schema.index(
+  { userId: 1, requestKey: 1 },
+  { unique: true, partialFilterExpression: { requestKey: { $type: 'string' } } }
+);
+schema.index({ userId: 1, _id: -1 });
+schema.index({ hostId: 1, checkInDate: 1 });
+module.exports = model('Booking', schema);

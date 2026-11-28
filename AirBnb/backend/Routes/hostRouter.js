@@ -1,10 +1,22 @@
-const express=require('express');
-const hostRouter= express.Router();
-const hostController = require('../Controllers/hostController');
-hostRouter.get('/add-home',hostController.getAddHome);
-hostRouter.post('/add-home',hostController.postAddHome);
-hostRouter.get('/host-home-list',hostController.getHostHomes);
-hostRouter.get('/edit-home/:homeId',hostController.getEditHome);
-hostRouter.post('/edit-home',hostController.postEditHome);
-hostRouter.post('/delete-home/:homeId',hostController.postDeleteHome);
-module.exports = hostRouter;
+const r = require('express').Router();
+const { authenticated, verified, host, csrf, limit } = require('../lib/access');
+const c = require('../Controllers/hostController');
+const { parse } = require('../lib/media');
+r.use(authenticated, host, verified);
+const throttle = limit('listing-media', 30, 900000);
+r.get('/add-home', c.form);
+r.get('/host-home-list', c.dashboard);
+r.get('/edit-home/:homeId', c.owned, c.form);
+r.post('/add-home', throttle, parse, csrf, c.save, c.formError);
+r.post(
+  '/edit-home/:homeId',
+  c.owned,
+  throttle,
+  parse,
+  csrf,
+  c.save,
+  c.formError
+);
+r.post('/delete-home/:homeId', c.owned, c.archive);
+r.post('/calendar/:homeId', c.owned, c.block);
+module.exports = r;

@@ -1,50 +1,5 @@
-<%- include('../partials/head') %>
-  </head>
-  <body>
-      <%- include('../partials/nav') %>
-      <main class="container mx-auto bg-white shadow-lg rounded-lg p-8 mt-10 max-w-6xl">
-          <h2 class="text-3xl text-red-500 font-bold text-center mb-6">
-              Details of <%= home.houseName %>
-          </h2>
-          
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
-              <div class="rounded-lg overflow-hidden">
-                  <img src="<%= home.photo.url %>" alt="<%= home.name %>" class="w-full h-96 object-cover">
-              </div>
-              
-              <div class="space-y-6">
-                  <div class="border-b pb-4">
-                      <h3 class="text-2xl font-semibold mb-2">Description</h3>
-                      <p class="text-gray-600"><%= home.description %></p>
-                  </div>
-
-                  <div class="border-b pb-4">
-                      <h3 class="text-2xl font-semibold mb-2">Location</h3>
-                      <p class="text-gray-600"><%= home.location %></p>
-                  </div>
-                  
-                  <div class="border-b pb-4">
-                      <h3 class="text-2xl font-semibold mb-2">Price</h3>
-                      <p class="text-green-600 text-xl font-bold">$<%= home.price %> / night</p>
-                  </div>
-                  
-                  <div class="border-b pb-4">
-                      <h3 class="text-2xl font-semibold mb-2">Rating</h3>
-                      <div class="flex items-center">
-                          <span class="text-yellow-400 text-xl">★</span>
-                          <span class="ml-2 text-lg"><%= home.rating %> / 5</span>
-                      </div>
-                  </div>
-                  <div class="mt-2">
-                    <%- include('../partials/favourite', {home: home, isLoggedIn: isLoggedIn}) %>
-                  </div>
-                  <div class="mt-4">
-                    <a href="/book/<%= home._id %>" class="w-full block bg-green-500 hover:bg-green-600 text-white font-bold py-3 rounded text-center transition duration-300">
-                      Book Now
-                    </a>
-                  </div>
-              </div>
-          </div>
-      </main>
-  </body>
-</html>
+<%- include('../partials/start',{pageTitle:home.houseName}) %><h1><%= home.houseName %></h1><% if(home.photo?.url){ %><img class="listing-photo" src="<%= home.photo.url %>" alt="<%= home.houseName %>"><% } %>
+<p><%= home.location %> · Up to <%= home.capacity %> guests · <strong><%= money(home.nightlyMinor,home.currency) %></strong> per night</p><p><%= home.description %></p><p>Local time zone: <%= home.timezone %></p><% const mine=user && home.hostId && String(user._id)===String(home.hostId); if(mine){ %><a class="action" href="/host/edit-home/<%= home.id %>">Edit listing</a><% }else{ %><a class="action" href="/book/<%= home.id %>">Choose dates</a><% } %>
+<% if(user && !mine){ %><form action="/favourites" method="post"><%- include('../partials/csrf') %><input type="hidden" name="id" value="<%= home.id %>"><button>Save to favourites</button></form>
+<details><summary>Ask the host about this stay</summary><form action="/homes/<%= home.id %>/contact" method="post"><%- include('../partials/csrf') %><label>Question<textarea name="message" maxlength="1000" required></textarea></label><label><input type="checkbox" name="consent" required> Share my email address with this host so they can reply.</label><button>Send question</button></form></details>
+<details><summary>Report this listing</summary><form action="/support" method="post"><%- include('../partials/csrf') %><input type="hidden" name="homeId" value="<%= home.id %>"><label>Describe the issue<textarea name="message" maxlength="2000" required></textarea></label><button>Send report</button></form></details><% } %><%- include('../partials/end') %>

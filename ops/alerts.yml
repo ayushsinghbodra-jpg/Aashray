@@ -1,0 +1,22 @@
+groups:
+  - name: stays
+    rules:
+      - alert: StaysUnavailable
+        expr: up{job="stays"} == 0
+        for: 2m
+        labels: { severity: page }
+        annotations: { summary: "Reservation service metrics are unreachable" }
+      - alert: ReservationErrors
+        expr: increase(stay_booking_500_total[5m]) > 0
+        labels: { severity: page }
+        annotations: { summary: "A reservation confirmation failed on the server" }
+      - alert: DeliveryRetries
+        expr: stay_delivery_retrying > 0
+        for: 5m
+        labels: { severity: ticket }
+        annotations: { summary: "Email or image cleanup repeatedly failed" }
+      - alert: SlowRequests
+        expr: increase(stay_slow_requests_total[5m]) > 20
+        for: 5m
+        labels: { severity: ticket }
+        annotations: { summary: "Requests repeatedly exceeded one second" }

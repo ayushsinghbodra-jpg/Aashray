@@ -1,0 +1,35 @@
+services:
+  app:
+    image: ${STAYS_IMAGE:?Use the released image digest}
+    env_file: ${STAYS_ENV_FILE:?Use a private runtime environment file}
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      TRUST_PROXY_HOPS: 1
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:size=128m,mode=1777
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    healthcheck:
+      test: ["CMD","node","-e","fetch('http://localhost:3000/health/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+  web:
+    image: caddy:2-alpine
+    depends_on:
+      app:
+        condition: service_healthy
+    environment:
+      STAYS_DOMAIN: ${STAYS_DOMAIN:?Set the public DNS name}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - tls:/data
+      - config:/config
+    ports: ["80:80","443:443"]
+    restart: unless-stopped
+volumes:
+  tls: {}
+  config: {}

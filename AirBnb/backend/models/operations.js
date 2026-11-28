@@ -1,0 +1,46 @@
+const { Schema, model } = require('mongoose');
+const oid = Schema.Types.ObjectId;
+const night = new Schema({
+  homeId: { type: oid, required: true },
+  day: { type: String, required: true },
+  bookingId: oid,
+});
+night.index({ homeId: 1, day: 1 }, { unique: true });
+night.index({ day: 1, homeId: 1 });
+const job = new Schema(
+  {
+    kind: String,
+    payload: Schema.Types.Mixed,
+    due: { type: Date, default: Date.now },
+    attempts: { type: Number, default: 0 },
+    lease: String,
+  },
+  { timestamps: true }
+);
+job.index({ due: 1 });
+const rate = new Schema({ _id: String, count: Number, expires: Date });
+rate.index({ expires: 1 }, { expireAfterSeconds: 0 });
+module.exports = {
+  Night: model('Night', night),
+  Job: model('Job', job),
+  Rate: model('Rate', rate),
+  Report: model(
+    'Report',
+    new Schema(
+      {
+        userId: oid,
+        homeId: oid,
+        message: String,
+        status: { type: String, default: 'open' },
+      },
+      { timestamps: true }
+    )
+  ),
+  Audit: model(
+    'Audit',
+    new Schema(
+      { actor: oid, action: String, subject: oid, reason: String },
+      { timestamps: true }
+    )
+  ),
+};

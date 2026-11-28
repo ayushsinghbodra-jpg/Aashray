@@ -1,132 +1,150 @@
-const Home= require('../models/home');
-const User=require('../models/user');
-exports.getIndex=(req,res,next)=>{
-    console.log('getIndex - isLoggedIn:', req.isLoggedIn, 'user:', req.user?.email, 'userType:', req.user?.userType);
-    Home.find().then((registeredHomes)=>{
-        res.render('store/index',{
-            registeredHomes:registeredHomes,
-            pageTitle:'AirBnb',
-            currentPage:'index',
-            isLoggedIn:req.isLoggedIn,
-            user:req.user,
-        });
-    }).catch((err)=>{
-        console.log('Error fetching homes:', err);
-        res.status(500).render('store/index',{
-            registeredHomes:[],
-            pageTitle:'AirBnb',
-            currentPage:'index',
-            isLoggedIn:req.isLoggedIn,
-            user:req.user,
-        });
+const Home = require('../models/home');
+const User = require('../models/user');
+const { integer, nights, field, requireThat } = require('../lib/domain');
+exports.catalog = async (req, res) => {
+  const input = req.query,
+    page = integer(input.page || 1, 1, 10000);
+  const filter = { status: 'published' };
+  if (input.location) filter.location = field(input.location, 160);
+  if (input.numberOfGuests)
+    filter.capacity = { $gte: integer(input.numberOfGuests, 1, 50) };
+  const pipe = [{ $match: filter }];
+  if (input.checkInDate || input.checkOutDate) {
+    const days = nights(input.checkInDate, input.checkOutDate);
+    pipe.push(
+      {
+        $match: {
+          $expr: {
+            $lte: [
+              {
+                $dateToString: {
+                  format: '%Y-%m-%d',
+                  date: '$$NOW',
+                  timezone: '$timezone',
+                },
+              },
+              days[0],
+            ],
+          },
+        },
+      },
+      {
+        $lookup: {
+          from: 'nights',
+          localField: '_id',
+          foreignField: 'homeId',
+          pipeline: [{ $match: { day: { $in: days } } }, { $limit: 1 }],
+          as: 'occupied',
+        },
+      },
+      { $match: { 'occupied.0': { $exists: false } } }
+    );
+  }
+  pipe.push({ $sort: { _id: -1 } }, { $skip: (page - 1) * 20 }, { $limit: 21 });
+  const rows = await Home.aggregate(pipe).collation({
+    locale: 'en',
+    strength: 2,
+  });
+  const search = new URLSearchParams();
+  for (const name of [
+    'location',
+    'checkInDate',
+    'checkOutDate',
+    'numberOfGuests',
+  ])
+    if (input[name]) search.set(name, input[name]);
+  res.render('store/home-list', {
+    homes: rows.slice(0, 20),
+    hasNext: rows.length > 20,
+    page,
+    search: search.toString(),
+    input,
+  });
+};
+exports.searchError = (err, req, res, next) => {
+  if (err.status !== 422) return next(err);
+  return res
+    .status(422)
+    .render('store/home-list', {
+      input: req.query,
+      homes: [],
+      page: 1,
+      hasNext: false,
+      search: '',
+      error: err.message,
     });
 };
-exports.getHomes=(req,res,next)=>{
-    Home.find().then((registeredHomes)=>{
-        res.render('store/home-list',{
-            registeredHomes:registeredHomes,
-            pageTitle:'Homes List',
-            currentPage:'Home',
-            isLoggedIn:req.isLoggedIn, 
-            user:req.user,
-        });
-    }).catch((err)=>{
-        console.log('Error fetching homes:', err);
-        res.status(500).render('store/home-list',{
-            registeredHomes:[],
-            pageTitle:'Homes List',
-            currentPage:'Home',
-            isLoggedIn:req.isLoggedIn, 
-            user:req.user,
-        });
-    });
+exports.detail = async (req, res) => {
+  const home = await Home.findOne({
+    _id: req.params.homeId,
+    status: 'published',
+  });
+  requireThat(home, 'Listing unavailable.', 404);
+  res.render('store/home-detail', { home });
 };
-exports.getBookings=(req,res,next)=>{
-    res.render('store/bookings',{
-        pageTitle:'My Bookings',    
-        currentPage:'bookings',
-        isLoggedIn:req.isLoggedIn, 
-        user:req.user,
-    });
+exports.favourites = async (req, res) => {
+  const page = integer(req.query.page || 1, 1, 10000);
+  const homes = await Home.find({
+    _id: { $in: req.user.favourites },
+    status: 'published',
+  })
+    .sort({ _id: -1 })
+    .skip((page - 1) * 20)
+    .limit(20);
+  res.render('store/favourite-list', { homes, page });
 };
-exports.getFavouritesList=async(req,res,next)=>{
-    if(!req.user){
-        return res.redirect('/auth/login');
-    }
-    const user=await User.findById(req.user._id).populate('favourites');
-    res.render('store/favourite-list',{
-        favouriteHomes:user.favourites,
-        pageTitle:'My Favourites',    
-        currentPage:'favourites',   
-        isLoggedIn:req.isLoggedIn, 
-        user:req.user,
-        userType:res.locals.userType,
-    });
+exports.favourite = async (req, res) => {
+  const id = req.params.homeId || req.body.id;
+  if (req.params.homeId)
+    await User.updateOne({ _id: req.user._id }, { $pull: { favourites: id } });
+  else {
+    requireThat(
+      await Home.exists({ _id: id, status: 'published' }),
+      'Listing unavailable.',
+      404
+    );
+    await User.updateOne(
+      { _id: req.user._id },
+      { $addToSet: { favourites: id } }
+    );
+  }
+  res.redirect(303, '/favourites');
 };
-exports.postAddToFavourite=async(req,res,next)=>{
-    if(!req.user){
-        return res.redirect('/auth/login');
-    }
-    try {
-        const homeId=req.body.id;
-        console.log('Adding favourite - homeId:', homeId, 'current favourites:', req.user.favourites);
-        if(!homeId){
-            return res.status(400).send('Home ID is required');
-        }
-        const user=req.user;
-        // Check if already in favourites using toString() for proper comparison
-        const exists = user.favourites.some(fav => fav.toString() === homeId);
-        if(!exists){
-            user.favourites.push(homeId);
-            await user.save();
-            console.log('Favourite added successfully');
-        } else {
-            console.log('Home already in favourites');
-        }
-        res.redirect('/favourites');
-    } catch (err) {
-        console.error('Error adding to favourites:', err);
-        res.status(500).send('Error adding to favourites');
-    }
-};
-exports.postRemoveFromFavourite=async(req,res,next)=>{
-    if(!req.user){
-        return res.redirect('/auth/login');
-    }
-    try {
-        const homeId=req.params.homeId;
-        console.log('Removing favourite - homeId:', homeId, 'user favourites:', req.user.favourites);
-        if(!homeId){
-            return res.status(400).send('Home ID is required');
-        }
-        const user=req.user;
-        const index = user.favourites.findIndex(fav => fav.toString() === homeId);
-        if(index !== -1){   
-            user.favourites.splice(index, 1);
-            await user.save();
-            console.log('Favourite removed successfully');
-        }
-        res.redirect('/favourites');
-    } catch (err) {
-        console.error('Error removing from favourites:', err);
-        res.status(500).send('Error removing from favourites');
-    }
-};
-exports.getHomeDetails = (req, res, next) => {
-  const homeId = req.params.homeId;
-  Home.findById(homeId).then((home) => {
-    if (!home) {
-      console.log("Home not found");
-      res.redirect("/homes");
-    } else {
-      res.render("store/home-detail", {
-        home: home,
-        pageTitle: "Home Detail",
-        currentPage: "Home",
-        isLoggedIn: req.isLoggedIn, 
-        user: req.user,
-        userType: req.user?.userType,
-      });
-    }
+
+exports.contact = async (req, res) => {
+  requireThat(
+    req.body.consent === 'on',
+    'Consent is required to share your reply email.'
+  );
+  const message = field(req.body.message, 1000);
+  const home = await Home.findOne({
+    _id: req.params.homeId,
+    status: 'published',
+  });
+  requireThat(home, 'Listing unavailable.', 404);
+  const owner = await User.findOne({
+    _id: home.hostId,
+    disabledAt: null,
+    verifiedAt: { $ne: null },
+  });
+  requireThat(owner, 'Host is unavailable.', 409);
+  const { Job } = require('../models/operations');
+  await Job.create({
+    kind: 'email',
+    payload: {
+      to: owner.email,
+      subject: 'Guest question about ' + home.houseName,
+      text:
+        'Reply to ' +
+        req.user.email +
+        ' about ' +
+        home.houseName +
+        '.\n\n' +
+        message,
+    },
+  });
+  res.render('message', {
+    title: 'Question sent',
+    message: 'The host can reply to your verified email.',
   });
 };

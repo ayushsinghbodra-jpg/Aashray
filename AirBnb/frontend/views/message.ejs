@@ -1,0 +1,7 @@
+<%- include('partials/start',{pageTitle:title}) %>
+<section class="panel">
+  <h1><%= title %></h1>
+  <p role="status"><%= message %></p>
+  <% if(typeof reference !== 'undefined'){ %><p class="muted">Request reference <code><%= reference %></code></p><% } %>
+  <% if(typeof recoveryUrl !== 'undefined' && recoveryUrl){ %><a href="<%= recoveryUrl %>">Open Stays at its configured address</a><% }else{ %><a href="/homes">Browse homes</a><% } %>
+</section><%- include('partials/end') %>

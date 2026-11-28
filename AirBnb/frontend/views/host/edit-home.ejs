@@ -1,46 +1,11 @@
-<%- include('../partials/head') %>
-  </head>
-  <body>
-    <%- include('../partials/nav') %>
-    <main class="container mx-auto mt-8 p-8 bg-white rounded-lg shadow-md">
-      <h1 class="text-3xl font-bold mb-6 text-center text-gray-800"><%= editing ? "Edit" : "Register"%> Your Home on AirBnB</h1>
-      <form action="/host/<%= editing ? "edit-home" : "add-home"%>" method="POST" enctype="multipart/form-data" class="max-w-md mx-auto">
-        <input type="hidden" name="id" value="<%= editing ? home._id : ''%>" />
-        <input
-          type="text"
-          name="houseName"
-          value="<%= editing ? home.houseName : ''%>"
-          placeholder="Enter your House Name"
-          class="w-full px-4 py-2 mb-4 border rounded-md focus:outline-none focus:ring-2 focus:ring-red-500"/>
-        <input
-          type="text"
-          name="price"
-          value="<%= editing ? home.price : ''%>"
-          placeholder="Price Per Night"
-          class="w-full px-4 py-2 mb-4 border rounded-md focus:outline-none focus:ring-2 focus:ring-red-500"/>
-        <input
-          type="text"
-          name="location"
-          value="<%= editing ? home.location : ''%>"
-          placeholder="Location"
-          class="w-full px-4 py-2 mb-4 border rounded-md focus:outline-none focus:ring-2 focus:ring-red-500"/>
-        <input
-          type="text"
-          name="rating"
-          value="<%= editing ? home.rating : ''%>"
-          placeholder="Rating"
-          class="w-full px-4 py-2 mb-4 border rounded-md focus:outline-none focus:ring-2 focus:ring-red-500"/>
-        <input
-          type="file"
-          name="photo"
-          accept="image/jpg, image/jpeg, image/png"
-          class="w-full px-4 py-2 mb-4 border rounded-md focus:outline-none focus:ring-2 focus:ring-red-500"/>
-        <textarea
-          name="description"
-          placeholder="Describe your home"
-          class="w-full px-4 py-2 mb-4 border rounded-md focus:outline-none focus:ring-2 focus:ring-red-500"><%= editing ? home.description : ''%></textarea>
-        <input type="submit" value="<%= editing ? "Update Home" : "Add Home"%>" class="w-full bg-red-500 text-white py-2 rounded-md hover:bg-red-600 transition duration-300" />
-      </form>
-    </main>
-  </body>
-</html>
+<%- include('../partials/start',{pageTitle:'Listing details'}) %><h1><%= home._id?'Edit listing':'Create listing' %></h1>
+<% if(typeof error!=='undefined' && error){ %><p role="alert"><%= error %> If you selected a photo, choose it again before saving.</p><% } %>
+<form action="/host/<%= home._id?'edit-home/'+home._id:'add-home' %>" method="post" enctype="multipart/form-data"><%- include('../partials/csrf') %><% if(home._id){ %><input type="hidden" name="revision" value="<%= home.revision %>"><% } %>
+<label>Listing name<input name="houseName" maxlength="120" value="<%= home.houseName||'' %>" required></label>
+<label>Town or city<input name="location" maxlength="160" value="<%= home.location||'' %>" required></label>
+<label>Description<textarea name="description" maxlength="3000"><%= home.description||'' %></textarea></label>
+<label>Nightly rate in INR<input name="price" type="number" min="0.01" max="9999999.99" step="0.01" value="<%= home.priceInput ?? (home.nightlyMinor?home.nightlyMinor/100:'') %>" required></label>
+<label>Maximum guests<input name="capacity" type="number" min="1" max="50" value="<%= home.capacity||1 %>" required></label>
+<label>Local time zone<input name="timezone" value="<%= home.timezone||'Asia/Kolkata' %>" required></label>
+<label>Listing photo (JPEG or PNG, up to 5 MB)<input name="photo" type="file" accept="image/jpeg,image/png"></label>
+<label>Publication status<select name="status"><option value="draft">Draft</option><option value="published" <%= home.status==='published'?'selected':'' %>>Published</option></select></label><button>Save listing</button></form><%- include('../partials/end') %>

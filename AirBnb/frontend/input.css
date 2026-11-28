@@ -1,3 +1,41 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+@layer base {
+  body { @apply bg-slate-50 text-slate-900; }
+  h1 { @apply text-3xl font-bold mb-5; }
+  h2 { @apply text-xl font-semibold mt-5 mb-2; }
+  h3 { @apply font-semibold; }
+  a { @apply text-red-800 underline underline-offset-2; }
+  p, form { @apply my-3; }
+  label { @apply block my-2; }
+  input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="submit"]), select, textarea { @apply block rounded border border-slate-400 px-3 py-2 max-w-full w-full; }
+  button { @apply bg-red-800 text-white rounded px-4 py-2; }
+  article { @apply bg-white border rounded-lg p-4 my-4; }
+  :focus-visible { @apply outline outline-2 outline-offset-2 outline-blue-700; }
+}
+
+@layer components {
+  .site-header { @apply bg-white border-b border-slate-200; }
+  .site-header nav { @apply max-w-6xl; }
+  .site-header a { @apply no-underline font-medium; }
+  .site-header a:hover { @apply underline; }
+  .site-header .wordmark { @apply text-2xl font-bold mr-auto tracking-tight; }
+  .site-header form { @apply m-0; }
+  .wordmark, main h1 { font-family: Georgia, serif; }
+  main h1 { @apply text-4xl tracking-tight; }
+  .auth-panel, .search-panel, .panel { @apply bg-white border border-slate-200 rounded-xl p-5 sm:p-8; }
+  .auth-panel { @apply max-w-lg mx-auto; }
+  .search-panel { @apply grid gap-3 sm:grid-cols-2 items-end; }
+  .field-pair { @apply grid sm:grid-cols-2 gap-x-4; }
+  .auth-panel form { @apply space-y-4; }
+  .auth-panel button { @apply w-full; }
+  .muted, small { @apply text-slate-600; }
+  .listing-photo { @apply w-full max-h-96 rounded-xl object-cover; }
+  .action { @apply inline-block px-5 py-2 rounded bg-red-800 text-white no-underline; }
+  [role="alert"] { @apply bg-red-50 border-l-4 border-red-700 p-3 my-3; }
+  details { @apply my-4 rounded-lg bg-white p-4 border; }
+  summary { @apply font-semibold cursor-pointer; }
+  .skip-link { @apply sr-only; }
+  .skip-link:focus { @apply not-sr-only inline-block p-2; }
+}

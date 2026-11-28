@@ -1,0 +1,26 @@
+name: Reservation application
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    env:
+      TEST_MONGODB_URI: mongodb://127.0.0.1:27017/?replicaSet=rs0
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - run: npm ci --prefix AirBnb/backend && npm ci --prefix AirBnb/frontend
+      - run: npm run build --prefix AirBnb/frontend
+      - run: sudo apt-get update && sudo apt-get install -y imagemagick
+      - run: npm test --prefix AirBnb/backend
+      - run: docker compose up -d --wait mongo
+      - run: python3 -m pip install playwright==1.55.0 && python3 -m playwright install --with-deps chromium
+      - run: npm run test:integration --prefix AirBnb/backend
+      - run: docker build -t stays:test .
+      - run: bash ops/release-smoke.sh
+      - run: npm audit --omit=dev --audit-level=high --prefix AirBnb/backend
+      - if: always()
+        run: docker compose down -v

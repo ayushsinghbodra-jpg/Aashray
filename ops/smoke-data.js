@@ -1,0 +1,7 @@
+// Executed only in the release smoke test's disposable database.
+const homeId=new ObjectId(),bookingId=new ObjectId();
+db.bookings.insertOne({_id:bookingId,homeId,userId:new ObjectId(),status:'confirmed',
+  checkInDate:ISODate('2090-01-01'),checkOutDate:ISODate('2090-01-03'),
+  snapshot:{houseName:'Recovery fixture',currency:'INR',totalMinor:20000}});
+db.nights.insertMany(['2090-01-01','2090-01-02'].map(day=>({homeId,day,bookingId})));
+for(let i=0;i<200;i++)db.homes.insertOne({hostId:new ObjectId(),houseName:'Sample '+i,location:'Goa',nightlyMinor:10000,currency:'INR',status:'published',timezone:'Asia/Kolkata',capacity:2});

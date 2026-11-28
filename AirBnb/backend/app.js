@@ -1,134 +1,329 @@
-const path = require('path');
-const express= require('express');
-const session=require('express-session');
-const MongoDbStore=require('connect-mongodb-session')(session);
-const {default:mongoose}=require('mongoose');
-const multer=require('multer');
 require('dotenv').config();
-const DbPath=process.env.MONGODB_URI;
-//Local Module;
-const storeRouter = require("./Routes/storeRouter")
-const hostRouter = require("./Routes/hostRouter")
-const authRouter = require("./Routes/authRouter")
-const rootDir = require("./utils/pathUtil");
-const errorsController = require("./Controllers/error");
-const app=express();
-app.set('view engine','ejs');
-app.set('views', path.join(rootDir, '..', 'frontend', 'views'));
-const store=new MongoDbStore({
-    uri:DbPath,
-    collection:'sessions'
-});
-
-store.on('error', (err) => {
-    console.log('Session store error:', err);
-});
-
-store.on('connected', () => {
-    console.log('Session store connected to MongoDB');
-});
-const randomString=(length)=>{
-    const characters="abcdefghijklmnopqrstuvwxyz";
-    let result="";
-    for(let i=0;i<length;i++){
-        result+=characters.charAt(Math.floor(Math.random()*characters.length));
-    }
-    return result;
-};
-const storage=multer.diskStorage({
-    destination:(req,file,cb)=>{
-        cb(null,path.join(rootDir,'..','frontend','public','images'));
-    },filename:(req,file,cb)=>{
-        cb(null,randomString(10)+'-'+file.originalname);
-    }
-});
-const fileFilter=(req,file,cb)=>{
-    if(file.mimetype==='image/png' || file.mimetype==='image/jpg' || file.mimetype==='image/jpeg'){
-        cb(null,true);
-    }else{
-        cb(null,false);
-    }
-};
-const multerOptions={
-    storage,fileFilter
-};
-app.use(express.urlencoded({extended:true}));
-app.use(multer(multerOptions).single('photo'));
-app.use(express.static(path.join(rootDir,'..','frontend','public')));
-app.use('/uploads',express.static(path.join(rootDir,'..','frontend','public','images')));
-app.use(session({
-    secret: process.env.SESSION_SECRET || 'Ayush Kumar SIngh',
-    resave : false,
-    saveUninitialized : true,
-    store: store,
-    cookie: { 
-        maxAge: parseInt(process.env.SESSION_MAX_AGE) || 1000 * 60 * 60 * 24,
-        httpOnly: true
-    },
-    name: 'sessionId'
-}));
-app.use(async (req,res,next)=>{
-    const sessionId = req.sessionID;
-    const isLoggedIn = req.session?.isLoggedIn || false;
-    const userId = req.session?.userId;
-    const userEmail = req.session?.userEmail;
-    const userType = req.session?.userType;
-    
-    req.isLoggedIn = isLoggedIn;
-    req.user = null;
-    res.locals.isLoggedIn = isLoggedIn;
-    res.locals.user = null;
-    res.locals.userEmail = userEmail;
-    res.locals.userType = userType;
-    
-    if (isLoggedIn && userId) {
-        try {
-            const User = require('./models/user');
-            req.user = await User.findById(userId);
-            res.locals.user = req.user;
-        } catch (err) {
-            console.error('Error fetching user:', err);
-        }
-    }
-    
-    console.log('Session middleware - sessionId:', sessionId, 'isLoggedIn:', isLoggedIn, 'userEmail:', userEmail);
-    next();
-});
-app.use('/',storeRouter);
-app.use('/auth',authRouter);
-app.use('/host',(req,res,next)=>{
-    if(req.isLoggedIn){
-        next();
-    }else{
-        res.redirect('/auth/login');
-    }
-});
-app.use('/host',hostRouter);
-app.use((err, req, res, next) => {
-    if (err instanceof multer.MulterError) {
-        if (err.code === 'UNEXPECTED_FILE') {
-            return res.status(400).json({ error: 'Unexpected file field. Expected "photo" field.' });
-        }
-        return res.status(400).json({ error: err.message });
-    }
-    next(err);
-});
-app.use(errorsController.pageNotFound);
-const PORT = process.env.PORT || 3000;
-console.log("Attempting to connect to MongoDB...");
-console.log("Connection string:", DbPath);
-mongoose.connect(DbPath, {
-    serverSelectionTimeoutMS: 5000,
-    socketTimeoutMS: 5000,
-}).then(()=>{
-    console.log("✓ Connected to MongoDB successfully");
-    app.listen(PORT,()=>{
-        console.log(`✓ Server is running on address http://localhost:${PORT}`);
+const path = require('node:path');
+const { randomUUID } = require('node:crypto');
+const express = require('express');
+const session = require('express-session');
+const MongoStore = require('connect-mongodb-session')(session);
+const mongoose = require('mongoose');
+const User = require('./models/user');
+const { Job, Report } = require('./models/operations');
+const { requireThat, field, money, equal, today } = require('./lib/domain');
+const { csrf, authenticated, limit } = require('./lib/access');
+const jobs = require('./lib/jobs');
+const counts = new Map([
+  ['booking_500', 0],
+  ['booking_303', 0],
+  ['booking_409', 0],
+  ['slow_requests', 0],
+]);
+function record(key) {
+  counts.set(key, (counts.get(key) || 0) + 1);
+}
+// Browsers may open the development server using either loopback spelling.
+function localBrowserOrigin(origin, req, configured) {
+  if (!origin || !configured) return false;
+  try {
+    const browser = new URL(origin);
+    const app = new URL(configured);
+    const loopback = ['localhost', '127.0.0.1', '[::1]'];
+    return (
+      loopback.includes(app.hostname) &&
+      loopback.includes(browser.hostname) &&
+      browser.protocol === app.protocol &&
+      browser.port === app.port &&
+      origin === browser.origin &&
+      req.get('host') === browser.host
+    );
+  } catch {
+    return false;
+  }
+}
+function createApp(store) {
+  const app = express(),
+    frontend = path.join(__dirname, '../frontend');
+  const production = process.env.NODE_ENV === 'production';
+  app.disable('x-powered-by');
+  if (process.env.TRUST_PROXY_HOPS)
+    app.set('trust proxy', Number(process.env.TRUST_PROXY_HOPS));
+  app.set('view engine', 'ejs');
+  app.set('views', path.join(frontend, 'views'));
+  app.use((req, res, next) => {
+    req.requestId = randomUUID();
+    res.set('X-Request-Id', req.requestId);
+    res.set({
+      'X-Content-Type-Options': 'nosniff',
+      'Referrer-Policy': 'strict-origin',
+      'X-Frame-Options': 'DENY',
+      'Content-Security-Policy':
+        "default-src 'self'; img-src 'self' https://res.cloudinary.com; style-src 'self'; script-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
     });
-}).catch(err=>{
-    console.log('✗ Error while connecting to MongoDB:');
-    console.log(err.message);
-    console.log('\nMake sure MongoDB is running at:');
-    console.log(DbPath);
+    if (production) res.set('Strict-Transport-Security', 'max-age=31536000');
+    const start = Date.now();
+    res.on('finish', () => {
+      record('http_' + res.statusCode);
+      if (Date.now() - start > 1000) record('slow_requests');
+      console.log(
+        JSON.stringify({
+          event: 'http',
+          requestId: req.requestId,
+          method: req.method,
+          status: res.statusCode,
+          ms: Date.now() - start,
+        })
+      );
+      if (req.method === 'POST' && req.path === '/book')
+        record('booking_' + res.statusCode);
+    });
+    next();
+  });
+  app.get('/health/live', (req, res) => res.sendStatus(200));
+  app.get('/health/ready', async (req, res) => {
+    try {
+      await mongoose.connection.db.admin().ping();
+      res.sendStatus(200);
+    } catch {
+      res.sendStatus(503);
+    }
+  });
+  app.get('/metrics', async (req, res) => {
+    if (
+      !process.env.METRICS_TOKEN ||
+      !equal(req.get('authorization'), 'Bearer ' + process.env.METRICS_TOKEN)
+    )
+      return res.sendStatus(403);
+    const [pending, retrying] = await Promise.all([
+      Job.countDocuments(),
+      Job.countDocuments({ attempts: { $gte: 3 } }),
+    ]);
+    res.type('text/plain').send(
+      [...counts]
+        .map(([k, v]) => 'stay_' + k + '_total ' + v)
+        .concat(
+          'stay_delivery_pending ' + pending,
+          'stay_delivery_retrying ' + retrying
+        )
+        .join('\n') + '\n'
+    );
+  });
+  app.get('/output.css', (req, res) =>
+    res.sendFile(path.join(frontend, 'public/output.css'))
+  );
+  app.use(
+    express.urlencoded({ extended: false, limit: '32kb', parameterLimit: 30 })
+  );
+  app.use(
+    session({
+      name: 'sessionId',
+      secret: process.env.SESSION_SECRET,
+      store,
+      resave: false,
+      saveUninitialized: false,
+      cookie: {
+        maxAge: 86400000,
+        httpOnly: true,
+        sameSite: 'lax',
+        secure: production,
+      },
+    })
+  );
+  app.use(async (req, res, next) => {
+    res.set('Cache-Control', 'no-store');
+    req.user = req.session.userId
+      ? await User.findById(req.session.userId)
+      : null;
+    if (
+      req.session.userId &&
+      (!req.user ||
+        req.user.disabledAt ||
+        req.user.version !== req.session.version)
+    ) {
+      await new Promise((ok, fail) =>
+        req.session.regenerate((e) => (e ? fail(e) : ok()))
+      );
+      req.user = null;
+    }
+    Object.assign(res.locals, {
+      user: req.user,
+      isLoggedIn: Boolean(req.user),
+      userType: req.user?.userType,
+      pageTitle: 'Stays',
+      currentPage: '',
+      money,
+      today,
+      csrf: req.session.csrf || '',
+    });
+    if (req.method === 'POST') {
+      const origin = req.get('origin');
+      const trusted =
+        Boolean(origin) &&
+        (origin === process.env.PUBLIC_ORIGIN ||
+          (!production &&
+            localBrowserOrigin(origin, req, process.env.PUBLIC_ORIGIN)));
+      requireThat(
+        !origin || trusted,
+        'Open the app at its configured address, reload the form, and submit again.',
+        403
+      );
+      if (req.is('multipart/form-data')) {
+        requireThat(
+          trusted &&
+            /^\/host\/(add-home|edit-home\/[a-f\d]{24})$/.test(req.path),
+          'Invalid upload origin or route.',
+          403
+        );
+        return next();
+      }
+    }
+    if (req.method === 'GET' && !req.user && !req.path.startsWith('/auth/'))
+      return next();
+    csrf(req, res, next);
+  });
+  app.use('/', require('./Routes/storeRouter'));
+  app.use('/auth', require('./Routes/authRouter'));
+  app.use('/host', require('./Routes/hostRouter'));
+  app.get('/account', authenticated, (req, res) => res.render('account'));
+  app.get('/terms', (req, res) => res.render('terms'));
+  app.post(
+    '/support',
+    authenticated,
+    limit('support', 10, 3600000),
+    async (req, res) => {
+      const message = field(req.body.message, 2000);
+      const report = await Report.create({
+        userId: req.user._id,
+        homeId: req.body.homeId || undefined,
+        message,
+      });
+      res.render('message', {
+        title: 'Support request received',
+        message:
+          'Your reference is ' +
+          report.id +
+          '. Support will reply to your account email.',
+      });
+    }
+  );
+  app.use((req, res) =>
+    res.status(404).render('message', {
+      title: 'Page not found',
+      message: 'Check the address or browse available stays.',
+    })
+  );
+  app.use((err, req, res, next) => {
+    if (res.headersSent) return next(err);
+    const status =
+      err.name === 'CastError'
+        ? 400
+        : err.code === 11000
+          ? 409
+          : err.name === 'MulterError'
+            ? 413
+            : err.status || 500;
+    const message =
+      err.code === 11000
+        ? 'These dates or details are already in use.'
+        : err.name === 'MulterError'
+          ? 'Upload exceeds the allowed limits.'
+          : err.name === 'CastError'
+            ? 'Invalid identifier.'
+            : err instanceof require('./lib/domain').Problem
+              ? err.message
+              : 'Unable to complete this request.';
+    console.error(
+      JSON.stringify({
+        event: 'request_error',
+        requestId: req.requestId,
+        status,
+        type: err.name,
+      })
+    );
+    res
+      .status(status >= 400 && status <= 599 ? status : 500)
+      .render('message', {
+        user: req.user || null,
+        csrf: req.session?.csrf || '',
+        title: 'Request unsuccessful',
+        message,
+        reference: req.requestId,
+        recoveryUrl:
+          status === 403 && req.method === 'POST'
+            ? process.env.PUBLIC_ORIGIN
+            : undefined,
+      });
+  });
+  return app;
+}
+async function start() {
+  for (const key of [
+    'MONGODB_URI',
+    'PUBLIC_ORIGIN',
+    'SESSION_SECRET',
+    'CLOUDINARY_CLOUD_NAME',
+    'CLOUDINARY_API_KEY',
+    'CLOUDINARY_API_SECRET',
+    'MAIL_FROM',
+    'RESEND_API_KEY',
+  ]) {
+    if (!process.env[key]) throw Error('Missing configuration: ' + key);
+  }
+  if (process.env.SESSION_SECRET.length < 32)
+    throw Error('SESSION_SECRET must contain at least 32 characters');
+  const origin = new URL(process.env.PUBLIC_ORIGIN);
+  if (
+    origin.origin !== process.env.PUBLIC_ORIGIN ||
+    (process.env.NODE_ENV === 'production' && origin.protocol !== 'https:')
+  )
+    throw Error('Invalid PUBLIC_ORIGIN');
+  await mongoose.connect(process.env.MONGODB_URI, {
+    serverSelectionTimeoutMS: 5000,
+    autoIndex: false,
+  });
+  const db = mongoose.connection.db;
+  const hello = await db.admin().command({ hello: 1 });
+  if (!hello.setName && hello.msg !== 'isdbgrid')
+    throw Error('MongoDB transactions require a replica set');
+  if (!(await db.collection('schema_versions').findOne({ _id: 'booking-v1' })))
+    throw Error('Run the inventory migration before starting');
+  const store = new MongoStore({
+    uri: process.env.MONGODB_URI,
+    collection: 'sessions',
+  });
+  store.on('error', () => console.error('session_store_error'));
+  await store.initialConnectionPromise;
+  const app = createApp(store);
+  const server = app.listen(process.env.PORT || 3000, () =>
+    console.log('Stays is ready at ' + origin.origin)
+  );
+  let running = null;
+  const timer = setInterval(() => {
+    if (!running)
+      running = jobs
+        .tick()
+        .catch(() => console.error('job_worker_error'))
+        .finally(() => {
+          running = null;
+        });
+  }, 1000);
+  const shutdown = () => {
+    clearInterval(timer);
+    server.close(async () => {
+      await running;
+      await store.client.close();
+      await mongoose.disconnect();
+      process.exit(0);
+    });
+    setTimeout(() => process.exit(1), 15000).unref();
+  };
+  process.once('SIGTERM', shutdown);
+  process.once('SIGINT', shutdown);
+}
+if (require.main === module)
+  start().catch((e) => {
+    console.error(
+      e.message.startsWith('Missing configuration:')
+        ? e.message
+        : 'Startup failed. Check configuration, replica set and migration status.'
+    );
     process.exit(1);
-});
+  });
+module.exports = { createApp };

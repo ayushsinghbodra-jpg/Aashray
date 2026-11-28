@@ -1,25 +1,37 @@
-const mongoose = require('mongoose');
-const homeSchema=mongoose.Schema({
-    houseName : {
-        type : String,
-        required : true,
+const { Schema, model } = require('mongoose');
+const schema = new Schema(
+  {
+    hostId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+    houseName: { type: String, required: true, maxlength: 120 },
+    location: { type: String, required: true, maxlength: 160 },
+    description: { type: String, maxlength: 3000 },
+    capacity: {
+      type: Number,
+      required: true,
+      min: 1,
+      max: 50,
+      validate: Number.isSafeInteger,
     },
-    location : {
-        type :String,
-        required : true,
+    nightlyMinor: {
+      type: Number,
+      required: true,
+      min: 1,
+      max: 999999999,
+      validate: Number.isSafeInteger,
     },
-    rating :{
-        type : Number,
-        required : true,
+    currency: { type: String, enum: ['INR'], required: true },
+    timezone: { type: String, required: true },
+    status: {
+      type: String,
+      enum: ['draft', 'published', 'archived', 'suspended'],
+      default: 'draft',
     },
-    price : {
-        type : Number,
-        required : true,
-    },
-    photo : {
-        url : String,
-        public_id : String
-    },
-    description : String,
-});
-module.exports=mongoose.model('Home', homeSchema);
+    revision: { type: Number, default: 0 },
+    photo: { url: String, public_id: String },
+  },
+  { timestamps: true }
+);
+schema.index({ hostId: 1, _id: -1 });
+schema.index({ status: 1, _id: -1 });
+schema.index({ status: 1, location: 1, _id: -1 });
+module.exports = model('Home', schema);

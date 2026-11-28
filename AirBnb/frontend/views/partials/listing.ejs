@@ -1,0 +1,2 @@
+<% if(home.photo?.url){ %><img loading="lazy" class="w-full h-48 object-cover rounded" src="<%= home.photo.url %>" alt="<%= home.houseName %>"><% } %>
+<h2><a href="/homes/<%= home._id %>"><%= home.houseName %></a></h2><p><%= home.location %> · Up to <%= home.capacity %> guests</p><p><%= money(home.nightlyMinor,home.currency) %> per night</p>
