@@ -21,6 +21,23 @@ job.index({ due: 1 });
 const rate = new Schema({ _id: String, count: Number, expires: Date });
 rate.index({ expires: 1 }, { expireAfterSeconds: 0 });
 module.exports = {
+  Capture: model(
+    'PaymentCapture',
+    new Schema(
+      {
+        _id: String,
+        bookingId: { type: oid, required: true, index: true },
+        amount: { type: Number, required: true },
+        state: {
+          type: String,
+          enum: ['received', 'refund-pending', 'refunded'],
+          required: true,
+        },
+        refundId: String,
+      },
+      { timestamps: true }
+    )
+  ),
   Night: model('Night', night),
   Job: model('Job', job),
   Rate: model('Rate', rate),

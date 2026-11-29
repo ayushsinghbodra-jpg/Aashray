@@ -56,7 +56,7 @@ function createApp(store) {
       'Referrer-Policy': 'strict-origin',
       'X-Frame-Options': 'DENY',
       'Content-Security-Policy':
-        "default-src 'self'; img-src 'self' https://tile.openstreetmap.org https://res.cloudinary.com; style-src 'self'; script-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+        "default-src 'self'; img-src 'self' https://tile.openstreetmap.org https://res.cloudinary.com; style-src 'self'; script-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'" + (require('./lib/payments').enabled() ? ' https://rzp.io https://rzp.io.in https://rzp.in https://pages.razorpay.com' : ''),
     });
     if (production) res.set('Strict-Transport-Security', 'max-age=31536000');
     const start = Date.now();
@@ -76,6 +76,13 @@ function createApp(store) {
         record('booking_' + res.statusCode);
     });
     next();
+  });
+  app.post('/webhooks/razorpay',express.raw({type:'application/json',limit:'128kb'}),async(req,res)=>{
+    const payments=require('./lib/payments');
+    const event=payments.verifiedBody(req.body,req.get('x-razorpay-signature'));
+    if(event.event==='payment_link.paid') await payments.capturePayment(event.payload?.payment_link?.entity,event.payload?.payment?.entity);
+    else if(event.event?.startsWith('payment.dispute.')) await payments.dispute(event);
+    res.sendStatus(200);
   });
   app.get('/health/version',(req,res)=>res.json({release:process.env.RELEASE_ID || 'development'}));
   app.get('/health/live', (req, res) => res.sendStatus(200));
@@ -280,6 +287,10 @@ async function start() {
     (process.env.NODE_ENV === 'production' && origin.protocol !== 'https:')
   )
     throw Error('Invalid PUBLIC_ORIGIN');
+  if(require('./lib/payments').enabled()) {
+    if(!/^rzp_test_/.test(process.env.RAZORPAY_KEY_ID || '') || !process.env.RAZORPAY_KEY_SECRET || !process.env.RAZORPAY_WEBHOOK_SECRET)
+      throw Error('Missing configuration: Razorpay test credentials');
+  }
   await mongoose.connect(process.env.MONGODB_URI, {
     serverSelectionTimeoutMS: 5000,
     autoIndex: false,
@@ -290,6 +301,8 @@ async function start() {
     throw Error('MongoDB transactions require a replica set');
   if (!(await db.collection('schema_versions').findOne({ _id: require('./scripts/migrate').galleryVersion })))
     throw Error('Run the inventory migration before starting');
+  if(require('./lib/payments').enabled() && !(await db.collection('schema_versions').findOne({_id:'booking-payments-v4'})))
+    throw Error('Run the payment migration before enabling checkout');
   const store = new MongoStore({
     uri: process.env.MONGODB_URI,
     collection: 'sessions',

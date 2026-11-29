@@ -7,7 +7,7 @@
 <% for(const [key,label] of Object.entries(discovery.descriptions)){ if(home[key]){ %><h2><%= label %></h2><p><%= home[key] %></p><% }} %>
 <% if(home.hostLanguage){ %><p>Host language · <%= home.hostLanguage %></p><% } %>
 <% if(home.checkInTime){ %><p>Check-in from <%= home.checkInTime %></p><% } if(home.checkOutTime){ %><p>Checkout by <%= home.checkOutTime %></p><% } %>
-<p>Cancel before the local check-in date.</p>
+<p>Cancellation policy · <%= home.cancellationPolicy || 'flexible' %>. Your quote shows the exact deadline.</p>
 <details><summary>Share this listing</summary><label>Listing link<input type="url" readonly value="<%= typeof listingUrl==='string'?listingUrl:'' %>"></label></details>
 <% if(home.propertyType || home.category){ %><p><%= [home.propertyType,home.category].filter(Boolean).join(' · ') %></p><% } %>
 <% for(const key of discovery.roomFields){ if(home[key]!=null){ %><span><%= home[key] %> <%= key %> </span><% }} %>

@@ -97,6 +97,9 @@ with sync_playwright() as pw:
     confirm.focus()
     guest.keyboard.press("Enter")
     expect(guest.get_by_text("Palm House",exact=True)).to_be_visible()
+    pdf = guest.request.get(guest.url+"/receipt.pdf")
+    assert pdf.status == 200 and pdf.body().startswith(b"%PDF")
+    assert other.request.get(guest.url+"/receipt.pdf").status == 404
     booking_url = guest.url
     guest.goto(origin + "/homes?category=Trending&instant=1&freeCancellation=1")
     expect(guest.get_by_role("link",name="Check dates and price")).to_be_visible()

@@ -6,7 +6,7 @@ The reservation-only baseline is commit `90549ce`. Ownership, one occupied recor
 |---|---|---|
 | P1 | Ordered migration, galleries, real provider verification, Atlas, HTTPS, backups and alert delivery | In progress |
 | P2 | Discovery, geo search, listing detail and itemized quotes | Implemented locally; review data and production acceptance pending |
-| P3 | Payment holds, state transitions, refunds, amendments and payout ledger | Not done |
+| P3 | Payment holds, state transitions, refunds, amendments and payout ledger | Implemented and tested locally; provider acceptance pending |
 | P4 | Requests, reviews, messaging and notifications | Not done |
 | P5 | Host calendar pricing, analytics, iCal and delegated capabilities | Not done |
 | P6 | Identity, trust operations, web admin and privacy workflows | Not done |
@@ -41,3 +41,23 @@ Interview questions for P2:
 3. Why round coordinates before storing the public map point?
 4. How does an idempotent retry retain the original total after a host changes a fee?
 5. How does a flexible weekend search exclude two nights separated by an occupied night?
+
+### P3 payments and the reservation lifecycle
+
+The default checkout still confirms a reservation without a payment provider. The optional Razorpay test path sets a 30-minute hold, redirects the guest to a hosted payment link, verifies a raw-body webhook and reconciles the provider reference through scheduled jobs. The worker refunds a captured payment that arrives after expiry. Payouts are simulated ledger entries after a paid stay completes.
+
+- **Implemented+tested locally** — overlapping holds, unique winner, concurrent checkout replay, duplicate captures, expiry against capture, retries after lost refund responses, refund deduplication, paid and reservation-only amendments, owner-only host transitions, immutable original receipts, authenticated PDF receipt and simulated payout.
+- **Implemented** — configurable full-refund deadlines (flexible, moderate, strict), signed provider notification route and hosted test link creation. Provider acceptance requires an isolated public HTTPS endpoint, a test merchant key and webhook secret. Commercial tax invoice issuance, real bank transfers and live charges are outside this test rollout.
+- **Not done** — a completed round trip through the actual Razorpay sandbox. Signed dispute handling is implemented with local event fixtures; dispute arrival, resolution, payout holds and inventory preservation require provider acceptance. Public launch and on-call checks from P1 remain open.
+
+Interview questions for P3:
+
+1. Which unique keys prevent duplicate occupancy, payments and refunds?
+2. What happens when the provider captures a payment after the hold expires?
+3. Why does a lost refund response require retrying with the same provider key?
+4. Which nights does an unpaid amendment hold while the original reservation remains confirmed?
+5. How does the restore drill distinguish a refundable late payment from a confirmed reservation?
+
+P2 was migrated and served on the local Atlas-backed deployment. The P2 suite passed 41 tests. Its Docker smoke run restored 207 documents and measured p95 20.6 ms over 100 local catalogue requests. The real test inbox recipient confirmed delivery; the corresponding Atlas account verification timestamp was absent on inspection.
+
+The P3 suite passed 46 tests, including the Chromium journey, provider-response loss, duplicate notifications, hold expiry, disputed payouts, and paid amendments. The Docker recovery fixture includes a late payment with its durable pending refund job. No real Razorpay test merchant credentials were available.

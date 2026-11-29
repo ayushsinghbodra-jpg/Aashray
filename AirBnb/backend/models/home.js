@@ -5,15 +5,38 @@ const schema = new Schema(
     houseName: { type: String, required: true, maxlength: 120 },
     location: { type: String, required: true, maxlength: 160 },
     description: { type: String, maxlength: 3000 },
-    cleaningMinor: Number, serviceMinor: Number, weeklyDiscount: Number, monthlyDiscount: Number, minStay: Number, maxStay: Number,
+    cleaningMinor: Number,
+    serviceMinor: Number,
+    weeklyDiscount: Number,
+    monthlyDiscount: Number,
+    minStay: Number,
+    maxStay: Number,
+    cancellationPolicy: {
+      type: String,
+      enum: ['flexible', 'moderate', 'strict'],
+    },
     maxPets: Number,
     propertyType: String,
-    category: String, hostLanguage:String, houseRules:String, safetyInfo:String, neighbourhood:String, checkInTime:String, checkOutTime:String,
+    category: String,
+    hostLanguage: String,
+    houseRules: String,
+    safetyInfo: String,
+    neighbourhood: String,
+    checkInTime: String,
+    checkOutTime: String,
     amenities: [String],
     bedrooms: Number,
     beds: Number,
     bathrooms: Number,
-    point: {type: new Schema({type:{type:String,enum:['Point'],required:true},coordinates:{type:[Number],required:true}}, {_id:false})},
+    point: {
+      type: new Schema(
+        {
+          type: { type: String, enum: ['Point'], required: true },
+          coordinates: { type: [Number], required: true },
+        },
+        { _id: false }
+      ),
+    },
     capacity: {
       type: Number,
       required: true,
@@ -36,8 +59,14 @@ const schema = new Schema(
       default: 'draft',
     },
     revision: { type: Number, default: 0 },
-    inventoryRevision: {type:Number,default:0},
-    photos: [{url:{type:String,required:true}, public_id:String, caption:{type:String,maxlength:180,default:''}}],
+    inventoryRevision: { type: Number, default: 0 },
+    photos: [
+      {
+        url: { type: String, required: true },
+        public_id: String,
+        caption: { type: String, maxlength: 180, default: '' },
+      },
+    ],
     photo: { url: String, public_id: String },
   },
   { timestamps: true }

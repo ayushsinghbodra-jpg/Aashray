@@ -11,6 +11,7 @@
 <%- include('../partials/discovery-fields',{host:true,values:home}) %>
 <% for(const [key,label] of Object.entries(discovery.descriptions)){ %><label><%= label %><textarea name="<%= key %>" maxlength="1000"><%= home[key]||'' %></textarea></label><% } %>
 <% for(const [key,label] of [['checkInTime','Check-in time'],['checkOutTime','Checkout time']]){ %><label><%= label %><input type="time" name="<%= key %>" value="<%= home[key]||'' %>"></label><% } %>
+<label>Cancellation policy<select name="cancellationPolicy"><% for(const [key,label] of [['flexible','Flexible · before check-in day'],['moderate','Moderate · before five days prior'],['strict','Strict · before fourteen days prior']]){ %><option value="<%= key %>" <%= home.cancellationPolicy===key?'selected':'' %>><%= label %></option><% } %></select></label>
 <fieldset><legend>Fees, discounts and stay limits</legend>
 <% for(const [key,label] of [['cleaning','Cleaning fee'],['service','Service fee']]){ %><label><%= label %> per stay (INR)<input name="<%= key %>" type="number" min="0" step=".01" value="<%= home[key] ?? (home[key+'Minor']||0)/100 %>"></label><% } %>
 <% for(const [key,label,min,max] of [['weeklyDiscount','Discount for 7+ nights (%)',0,99],['monthlyDiscount','Discount for 28+ nights (%)',0,99],['minStay','Minimum nights',1,30],['maxStay','Maximum nights',1,30]]){ %><label><%= label %><input name="<%= key %>" type="number" min="<%= min %>" max="<%= max %>" value="<%= home[key] ?? '' %>"></label><% } %></fieldset>

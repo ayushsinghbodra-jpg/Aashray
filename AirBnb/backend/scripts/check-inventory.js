@@ -9,13 +9,29 @@ async function inspect() {
     errors = 0;
   for await (const b of Booking.find({}).cursor()) {
     bookings++;
-    const expected =
-      b.status === 'confirmed'
-        ? nights(
-            b.checkInDate.toISOString().slice(0, 10),
-            b.checkOutDate.toISOString().slice(0, 10)
-          )
-        : [];
+    let expected = ['pending', 'confirmed', 'checked-in', 'completed'].includes(
+      b.status === 'disputed' ? b.dispute.previousStatus : b.status
+    )
+      ? nights(
+          b.checkInDate.toISOString().slice(0, 10),
+          b.checkOutDate.toISOString().slice(0, 10)
+        )
+      : [];
+    if (b.status === 'pending' && b.replaces) {
+      const parent = await Booking.findOne({
+        _id: b.replaces,
+        amendmentId: b._id,
+        status: 'confirmed',
+      });
+      if (!parent) errors++;
+      else {
+        const shared = nights(
+          parent.checkInDate.toISOString().slice(0, 10),
+          parent.checkOutDate.toISOString().slice(0, 10)
+        );
+        expected = expected.filter((day) => !shared.includes(day));
+      }
+    }
     const rows = await Night.find({ bookingId: b._id }).lean();
     const days = new Set(
       rows.filter((n) => n.homeId.equals(b.homeId)).map((n) => n.day)

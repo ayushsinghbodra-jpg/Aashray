@@ -21,3 +21,9 @@ Initialize the empty Atlas database using the release migrations. At cutover the
 Store only approximate GeoJSON neighbourhood coordinates in longitude/latitude order. Leave legacy locations unpinned until the host supplies a point. Use a 2dsphere index for distance queries. Flexible dates test contiguous candidate nights against the same occupancy records used by checkout. Search can become stale, so confirmation still writes under the unique home/night constraint.
 
 Count infants toward occupancy and track pets separately. A weekly discount begins at seven nights, monthly at 28. The monthly setting replaces the weekly one when set. Fees apply once per stay. Round discounts and configured tax to paise and persist their values alongside the booking total. Display older receipts from their original snapshot without reconstructing missing lines.
+
+### P3 payment collection and amendments
+
+Use hosted Razorpay test links identified by the booking ID. A webhook or a reconciled captured payment must match the expected INR amount. Provider operations run outside MongoDB transactions. Refund work is stored transactionally with the reason for repayment and uses a stable provider request key. Late payments cannot reclaim released dates.
+
+For a paid amendment, retain the original booking and reserve only additional nights while awaiting payment of the full replacement total. Transfer the overlap and queue the original refund together when capture succeeds. This can temporarily tie up the cost of both reservations; the quote page discloses this before confirmation. Simulate payouts in the booking ledger after checkout. Each of the three cancellation policies allows a full refund before its disclosed local-date cutoff.

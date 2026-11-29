@@ -1,9 +1,9 @@
 <%- include('../partials/start',{pageTitle:'Reserve '+home.houseName}) %><h1>Reserve <%= home.houseName %></h1>
 <% if(error){ %><p role="alert"><%= error %></p><% } %>
-<form method="get" action="/book/<%= home.id %>"><label>Check-in<input type="date" name="checkInDate" value="<%= input.checkInDate||'' %>" required></label>
+<form method="get" action="/book/<%= home.id %>"><% if(input.replaces){ %><input type="hidden" name="replaces" value="<%= input.replaces %>"><p>Review new dates and price before replacing your existing reservation. For paid changes, pay the full replacement total. The original is refunded once the new payment is confirmed.</p><% } %><label>Check-in<input type="date" name="checkInDate" value="<%= input.checkInDate||'' %>" required></label>
 <label>Checkout<input type="date" name="checkOutDate" value="<%= input.checkOutDate||'' %>" required></label>
 <%- include('../partials/party',{input}) %><button>Check availability and total</button></form>
 <% if(result){ %><h2>Review your stay</h2><p><%= input.checkInDate %> to <%= input.checkOutDate %> · <%= result.guests %> guests · <%= home.timezone %></p>
 <%- include('../partials/charges',{receipt:result.snapshot}) %><p><%= result.days.length %> nights × <%= money(home.nightlyMinor) %>. Total <strong><%= money(result.snapshot.totalMinor) %></strong>.</p>
-<p><%= result.snapshot.policy %> Arrange payment with the host.</p><form method="post" action="/book"><%- include('../partials/csrf') %>
-<% for(const [key,value] of Object.entries({homeId:home.id,checkInDate:input.checkInDate,checkOutDate:input.checkOutDate,numberOfGuests:result.guests,...result.snapshot.party,requestKey,signature})){ %><input type="hidden" name="<%= key %>" value="<%= value %>"><% } %><button>Confirm reservation</button></form><% } %><%- include('../partials/end') %>
+<p><%= result.snapshot.policy %> <%= result.snapshot.policy.includes('Test payment')?'':'Arrange payment with the host.' %></p><form method="post" action="/book"><%- include('../partials/csrf') %>
+<% for(const [key,value] of Object.entries({homeId:home.id,...(input.replaces?{replaces:input.replaces}:{}),checkInDate:input.checkInDate,checkOutDate:input.checkOutDate,numberOfGuests:result.guests,...result.snapshot.party,requestKey,signature})){ %><input type="hidden" name="<%= key %>" value="<%= value %>"><% } %><button><%= result.snapshot.policy.includes('Test payment')?'Hold dates for test checkout':'Confirm reservation' %></button></form><% } %><%- include('../partials/end') %>

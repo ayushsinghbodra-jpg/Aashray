@@ -14,8 +14,38 @@ const schema = new Schema({
     required: true,
   },
   bookingDate: { type: Date, default: Date.now },
-  status: { type: String, enum: ['confirmed', 'cancelled'], required: true },
+  status: {
+    type: String,
+    enum: [
+      'pending',
+      'expired',
+      'replaced',
+      'confirmed',
+      'checked-in',
+      'completed',
+      'cancelled',
+      'refunded',
+      'disputed',
+    ],
+    required: true,
+  },
+  dispute: {
+    type: new Schema(
+      { id: String, state: String, previousStatus: String, updatedAt: Number },
+      { _id: false }
+    ),
+  },
+  payout: {
+    type: new Schema(
+      { status: String, amount: Number, recordedAt: Date },
+      { _id: false }
+    ),
+  },
+  replaces: oid,
+  amendmentId: oid,
   requestKey: String,
+  holdUntil: Date,
+  paymentId: String,
   snapshot: {
     houseName: { type: String, required: true },
     location: { type: String, required: true },
@@ -25,8 +55,18 @@ const schema = new Schema({
       min: 1,
       validate: Number.isSafeInteger,
     },
-    party: {type:new Schema({adults:Number, children:Number, infants:Number, pets:Number},{_id:false})},
-    subtotalMinor: Number, discountMinor: Number, cleaningMinor: Number, serviceMinor: Number, gstBps: Number, gstMinor: Number,
+    party: {
+      type: new Schema(
+        { adults: Number, children: Number, infants: Number, pets: Number },
+        { _id: false }
+      ),
+    },
+    subtotalMinor: Number,
+    discountMinor: Number,
+    cleaningMinor: Number,
+    serviceMinor: Number,
+    gstBps: Number,
+    gstMinor: Number,
     totalMinor: {
       type: Number,
       required: true,
@@ -43,6 +83,7 @@ schema.index(
   { userId: 1, requestKey: 1 },
   { unique: true, partialFilterExpression: { requestKey: { $type: 'string' } } }
 );
+schema.index({ status: 1, holdUntil: 1 });
 schema.index({ userId: 1, _id: -1 });
 schema.index({ hostId: 1, checkInDate: 1 });
 module.exports = model('Booking', schema);

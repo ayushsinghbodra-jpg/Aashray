@@ -14,7 +14,11 @@ exports.page = async (req, res) => {
     return res.redirect(303, '/host/edit-home/' + home.id);
   const input = {
     ...req.query,
-    numberOfGuests: req.query.numberOfGuests || (['adults','children','infants','pets'].some(k=>req.query[k]) ? '' : '1'),
+    numberOfGuests:
+      req.query.numberOfGuests ||
+      (['adults', 'children', 'infants', 'pets'].some((k) => req.query[k])
+        ? ''
+        : '1'),
   };
   let result = null,
     signature = null,
@@ -22,9 +26,25 @@ exports.page = async (req, res) => {
   const requestKey = randomUUID();
   if (input.checkInDate || input.checkOutDate) {
     try {
+      if (input.replaces)
+        requireThat(
+          await Booking.exists({
+            _id: input.replaces,
+            userId: req.user._id,
+            homeId: home._id,
+            status: 'confirmed',
+            amendmentId: null,
+          }),
+          'Original reservation unavailable.',
+          404
+        );
       result = quote(home, input);
       requireThat(
-        !(await Night.exists({ homeId: home._id, day: { $in: result.days } })),
+        !(await Night.exists({
+          homeId: home._id,
+          day: { $in: result.days },
+          ...(input.replaces ? { bookingId: { $ne: input.replaces } } : {}),
+        })),
         'Some nights are unavailable.',
         409
       );

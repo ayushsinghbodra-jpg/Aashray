@@ -58,46 +58,82 @@ const policy =
 // Older links and clients supply a single guest count. Count infants toward
 // this property's stated occupancy and record pets separately.
 function partyOf(input) {
-  const detailed = ['adults','children','infants','pets'].some(key=>input[key]!==undefined && input[key]!=='');
-  if (!detailed) return {guests:integer(input.numberOfGuests || 1,1,50)};
-  const adults=integer(input.adults || 1,1,50);
-  const children=integer(input.children || 0,0,49);
-  const infants=integer(input.infants || 0,0,49);
-  const pets=integer(input.pets || 0,0,10);
-  const guests=integer(adults+children+infants,1,50);
-  if (input.numberOfGuests) requireThat(guests === integer(input.numberOfGuests,1,50),'Party details and total guests must agree.');
-  return {guests,party:{adults,children,infants,pets}};
+  const detailed = ['adults', 'children', 'infants', 'pets'].some(
+    (key) => input[key] !== undefined && input[key] !== ''
+  );
+  if (!detailed) return { guests: integer(input.numberOfGuests || 1, 1, 50) };
+  const adults = integer(input.adults || 1, 1, 50);
+  const children = integer(input.children || 0, 0, 49);
+  const infants = integer(input.infants || 0, 0, 49);
+  const pets = integer(input.pets || 0, 0, 10);
+  const guests = integer(adults + children + infants, 1, 50);
+  if (input.numberOfGuests)
+    requireThat(
+      guests === integer(input.numberOfGuests, 1, 50),
+      'Party details and total guests must agree.'
+    );
+  return { guests, party: { adults, children, infants, pets } };
 }
 
 function quote(home, input) {
   const days = nights(input.checkInDate, input.checkOutDate);
   requireThat(days[0] >= today(home.timezone), 'Check-in is in the past.');
-  const {guests,party} = partyOf(input);
-  integer(guests,1,home.capacity);
-  requireThat((party?.pets||0) <= (home.maxPets||0),'Too many pets for this listing.');
-  requireThat(days.length >= (home.minStay || 1) && days.length <= (home.maxStay || 30), 'Dates fall outside the listing’s stay limits.');
+  const { guests, party } = partyOf(input);
+  integer(guests, 1, home.capacity);
+  requireThat(
+    (party?.pets || 0) <= (home.maxPets || 0),
+    'Too many pets for this listing.'
+  );
+  requireThat(
+    days.length >= (home.minStay || 1) && days.length <= (home.maxStay || 30),
+    'Dates fall outside the listing’s stay limits.'
+  );
   const subtotalMinor = home.nightlyMinor * days.length;
-  const percent = days.length >= 28 ? (home.monthlyDiscount ?? home.weeklyDiscount ?? 0) : days.length >= 7 ? (home.weeklyDiscount || 0) : 0;
-  const discountMinor = Math.round(subtotalMinor * percent / 100);
+  const percent =
+    days.length >= 28
+      ? (home.monthlyDiscount ?? home.weeklyDiscount ?? 0)
+      : days.length >= 7
+        ? home.weeklyDiscount || 0
+        : 0;
+  const discountMinor = Math.round((subtotalMinor * percent) / 100);
   const cleaningMinor = home.cleaningMinor || 0;
   const serviceMinor = home.serviceMinor || 0;
-  const taxableMinor = subtotalMinor - discountMinor + cleaningMinor + serviceMinor;
+  const taxableMinor =
+    subtotalMinor - discountMinor + cleaningMinor + serviceMinor;
   const gstBps = integer(process.env.STAYS_GST_BPS || 0, 0, 10000);
-  const gstMinor = Math.round(taxableMinor * gstBps / 10000);
+  const policyDays = { flexible: 0, moderate: 5, strict: 14 }[
+    home.cancellationPolicy || 'flexible'
+  ];
+  const cutoff = new Date(Date.parse(input.checkInDate) - policyDays * 86400000)
+    .toISOString()
+    .slice(0, 10);
+  const terms = policyDays
+    ? 'Cancel before ' + cutoff + ' (local date).'
+    : 'Cancel before the local check-in date.';
+  const gstMinor = Math.round((taxableMinor * gstBps) / 10000);
   return {
     days,
     guests,
     snapshot: {
-      ...(party ? {party} : {}),
+      ...(party ? { party } : {}),
       houseName: home.houseName,
       location: home.location,
       nightlyMinor: home.nightlyMinor,
-      subtotalMinor, cleaningMinor, serviceMinor, discountMinor, gstBps, gstMinor,
+      subtotalMinor,
+      cleaningMinor,
+      serviceMinor,
+      discountMinor,
+      gstBps,
+      gstMinor,
       totalMinor: taxableMinor + gstMinor,
       currency: home.currency,
       timezone: home.timezone,
-      cancelBeforeDay: input.checkInDate,
-      policy,
+      cancelBeforeDay: cutoff,
+      policy:
+        terms +
+        (process.env.STAYS_PAYMENTS === 'razorpay-test'
+          ? ' Test payment only. Full refund within the cancellation window.'
+          : ' No online payment is collected.'),
     },
   };
 }
@@ -125,7 +161,8 @@ module.exports = {
   integer,
   today,
   nights,
-  quote, partyOf,
+  quote,
+  partyOf,
   sign,
   equal,
   money,

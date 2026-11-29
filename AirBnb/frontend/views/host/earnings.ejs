@@ -1,0 +1,4 @@
+<%- include('../partials/start',{pageTitle:'Host earnings'}) %><h1>Earnings and payouts</h1><p>Test ledger for completed paid stays. Bank transfers are disabled.</p>
+<% if(!rows.length){ %><p>No payouts on this page.</p><% } %>
+<% for(const row of rows){ %><article><h2><%= row.snapshot.houseName %></h2><p><%= money(row.payout.amount) %> · <%= row.payout.status %> · <%= row.id %></p></article><% } %>
+<%- include('../partials/pages',{more}) %><%- include('../partials/end') %>

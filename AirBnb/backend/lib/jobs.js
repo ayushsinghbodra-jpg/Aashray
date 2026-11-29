@@ -3,6 +3,12 @@ const { Job } = require('../models/operations');
 const cloud = require('../config/cloudinary');
 async function deliver(job) {
   const p = job.payload;
+  if (job.kind === 'expire-hold')
+    return require('./payments').expireOne(p.bookingId);
+  if (job.kind === 'reconcile-payment')
+    return require('./payments').reconcile(p.bookingId);
+  if (job.kind === 'refund')
+    return require('./payments').processRefund(p.paymentId);
   if (job.kind === 'media') {
     const result = await cloud.uploader.destroy(p.public_id, {
       invalidate: true,
