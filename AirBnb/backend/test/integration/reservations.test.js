@@ -161,3 +161,21 @@ test('a reservation and gallery edit both commit, but two edits from one revisio
   );
   assert.equal(await Night.countDocuments({ homeId: home._id }), 2);
 });
+
+test('itemized quotes survive concurrent retries and reject a changed party or stale fee', async () => {
+  const listing = await Home.create({
+    hostId:users[0]._id, houseName:'Hillside',location:'Coorg',status:'published',
+    currency:'INR', timezone:'Asia/Kolkata', capacity:4, nightlyMinor:20000, cleaningMinor:500, maxPets:1
+  });
+  const data={homeId:listing.id,checkInDate:'2091-01-01',checkOutDate:'2091-01-03',adults:'1',children:'1',pets:'1',requestKey:randomUUID()};
+  data.signature=signature(listing,users[1],data,quote(listing,data),secret);
+  const [a,b]=await Promise.all([confirm(users[1],data,secret),confirm(users[1],data,secret)]);
+  assert.equal(a.id,b.id);
+  await Home.updateOne({_id:listing._id},{$set:{cleaningMinor:1000}});
+  assert.equal((await confirm(users[1],data,secret)).snapshot.totalMinor,40500);
+  await assert.rejects(()=>confirm(users[1],{...data,adults:2,children:0},secret),e=>e.status===409);
+  const later={...data,requestKey:randomUUID(),checkInDate:'2091-02-01',checkOutDate:'2091-02-03'};
+  later.signature=signature(listing,users[1],later,quote(listing,later),secret);
+  await assert.rejects(()=>confirm(users[1],later,secret),e=>e.status===409);
+  assert.equal(await Night.countDocuments({homeId:listing._id}),2);
+});

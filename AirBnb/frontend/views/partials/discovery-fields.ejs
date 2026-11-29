@@ -1,0 +1,22 @@
+<fieldset><legend><%= host ? 'Listing features' : 'Filters' %></legend>
+<% for (const [name,label,options] of [['propertyType','Property type',discovery.types],['category','Category',host?discovery.categories:[...discovery.categories,'Trending']]]) { %>
+<label><%= label %><select name="<%= name %>"><option value=""><%= host ? 'Unspecified' : 'Any' %></option><% for(const option of options){ %><option <%= values[name]===option?'selected':'' %>><%= option %></option><% } %></select></label>
+<% } for(const name of discovery.roomFields){ %>
+<label><%= (host?'':'Minimum ') + name %><input name="<%= name %>" type="number" min="0" max="50" value="<%= values[name] ?? '' %>"></label>
+<% } %>
+<label>Host language<select name="hostLanguage"><option value=""><%= host?'Unspecified':'Any' %></option><% for(const language of discovery.languages){ %><option <%= values.hostLanguage===language?'selected':'' %>><%= language %></option><% } %></select></label>
+<fieldset><legend>Amenities</legend>
+<% if(host){ %><input type="hidden" name="amenitiesPresent" value="1"><% } %>
+<% for(const item of discovery.amenities){ %><label><input type="checkbox" name="amenities" value="<%= item %>" <%= [].concat(values.amenities||[]).includes(item)?'checked':'' %>> <%= item %></label><% } %></fieldset>
+<% if(host){ %><p>Choose a neighbourhood point for the public map. Coordinates are rounded to two decimal places.</p>
+<% for(const [i,name,max] of [[0,'longitude',180],[1,'latitude',90]]){ %><label><%= name %><input type="number" step="any" min="<%= -max %>" max="<%= max %>" name="<%= name %>" value="<%= values[name] ?? values.point?.coordinates[i] ?? '' %>"></label><% } %>
+<% }else{ %>
+<label><input type="checkbox" name="instant" value="1" <%= values.instant?'checked':'' %>> Instant booking</label>
+<label><input type="checkbox" name="freeCancellation" value="1" <%= values.freeCancellation?'checked':'' %>> Free cancellation before check-in day</label>
+<label>Minimum review rating<select name="minRating"><option value="">Any rating</option><% for(const n of [3,4,5]){ %><option value="<%= n %>" <%= String(n)===values.minRating?'selected':'' %>><%= n %> stars</option><% } %></select></label>
+<label>Minimum nightly price (INR)<input type="number" min="0" name="minPrice" value="<%= values.minPrice||'' %>"></label>
+<label>Maximum nightly price (INR)<input type="number" min="0" name="maxPrice" value="<%= values.maxPrice||'' %>"></label>
+<label>Sort by<select name="sort"><% for(const [key,label] of [['newest','Newest'],['price-low','Lowest price'],['price-high','Highest price'],['distance','Nearest to a point'],['rating','Highest rated']]){ %><option value="<%= key %>" <%= values.sort===key?'selected':'' %>><%= label %></option><% } %></select></label>
+<label>Distance from latitude<input name="nearLat" type="number" step="any" min="-90" max="90" value="<%= values.nearLat||'' %>"></label>
+<label>Distance from longitude<input name="nearLng" type="number" step="any" min="-180" max="180" value="<%= values.nearLng||'' %>"></label>
+<% } %></fieldset>

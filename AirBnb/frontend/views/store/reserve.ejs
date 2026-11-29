@@ -2,8 +2,8 @@
 <% if(error){ %><p role="alert"><%= error %></p><% } %>
 <form method="get" action="/book/<%= home.id %>"><label>Check-in<input type="date" name="checkInDate" value="<%= input.checkInDate||'' %>" required></label>
 <label>Checkout<input type="date" name="checkOutDate" value="<%= input.checkOutDate||'' %>" required></label>
-<label>Guests<input type="number" name="numberOfGuests" min="1" max="<%= home.capacity %>" value="<%= input.numberOfGuests||1 %>" required></label><button>Check availability and total</button></form>
+<%- include('../partials/party',{input}) %><button>Check availability and total</button></form>
 <% if(result){ %><h2>Review your stay</h2><p><%= input.checkInDate %> to <%= input.checkOutDate %> · <%= result.guests %> guests · <%= home.timezone %></p>
-<p><%= result.days.length %> nights × <%= money(home.nightlyMinor) %>. Total <strong><%= money(result.snapshot.totalMinor) %></strong>.</p>
+<%- include('../partials/charges',{receipt:result.snapshot}) %><p><%= result.days.length %> nights × <%= money(home.nightlyMinor) %>. Total <strong><%= money(result.snapshot.totalMinor) %></strong>.</p>
 <p><%= result.snapshot.policy %> Arrange payment with the host.</p><form method="post" action="/book"><%- include('../partials/csrf') %>
-<% for(const [key,value] of Object.entries({homeId:home.id,checkInDate:input.checkInDate,checkOutDate:input.checkOutDate,numberOfGuests:result.guests,requestKey,signature})){ %><input type="hidden" name="<%= key %>" value="<%= value %>"><% } %><button>Confirm reservation</button></form><% } %><%- include('../partials/end') %>
+<% for(const [key,value] of Object.entries({homeId:home.id,checkInDate:input.checkInDate,checkOutDate:input.checkOutDate,numberOfGuests:result.guests,...result.snapshot.party,requestKey,signature})){ %><input type="hidden" name="<%= key %>" value="<%= value %>"><% } %><button>Confirm reservation</button></form><% } %><%- include('../partials/end') %>

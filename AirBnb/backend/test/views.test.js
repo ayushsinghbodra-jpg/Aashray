@@ -17,6 +17,7 @@ const home = {
 };
 const user = { email: 'test@example.test', userType: 'guest' };
 const base = {
+  discovery: require('../lib/discovery'),
   pageTitle: 'Stays',
   currentPage: '',
   money,

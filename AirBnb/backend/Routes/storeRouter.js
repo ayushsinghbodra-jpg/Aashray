@@ -3,6 +3,7 @@ const c = require('../Controllers/storeController'),
   b = require('../Controllers/bookingController');
 const { authenticated: a, verified: v, limit } = require('../lib/access');
 r.get(['/', '/homes'], c.catalog, c.searchError);
+r.get('/locations', c.locations);
 r.get('/homes/:homeId', c.detail);
 r.post(
   '/homes/:homeId/contact',

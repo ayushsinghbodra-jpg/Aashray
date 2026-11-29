@@ -23,8 +23,10 @@ with sync_playwright() as pw:
 
     host = account("host@example.test", "host")
     host.goto(origin + "/host/add-home")
-    for key, value in {"houseName":"Palm House","location":"Goa","price":"450.50","capacity":"2"}.items():
+    for key, value in {"houseName":"Palm House","location":"Goa","price":"450.50","capacity":"2","latitude":"15.496","longitude":"73.828","cleaning":"25"}.items():
         host.locator('[name="'+key+'"]').fill(value)
+    host.locator('[name="propertyType"]').select_option("House")
+    host.get_by_label("Wi-Fi", exact=True).check()
     import base64
     png = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAIAAAACAQMAAABIeJ9nAAAAA1BMVEUAAP+KeNJXAAAADElEQVQI12NgYGAAAAAEAAEnNCcKAAAAAElFTkSuQmCC")
     photo = {"name":"home.png","mimeType":"image/png","buffer":png}
@@ -70,7 +72,14 @@ with sync_playwright() as pw:
     assert denied.status == 404
     guest = account("guest@example.test", "guest")
     assert guest.goto(edit_url).status == 403
-    guest.goto(origin + "/homes")
+    assert guest.request.get(origin + "/locations?q=Go").json() == ["Goa"]
+    assert guest.request.get(origin + "/locations?q=.%2A").json() == []
+    guest.goto(origin + "/homes?flexible=weekend&month=2090-05&sort=distance&nearLat=15&nearLng=74")
+    expect(guest.get_by_role("link",name="Check dates and price")).to_have_attribute("href", re.compile("checkInDate=2090-05-05&checkOutDate=2090-05-07"))
+    guest.goto(origin + "/homes?minPrice=451")
+    expect(guest.get_by_text("No matching homes")).to_be_visible()
+    guest.goto(origin + "/homes?bounds=73,15,74,16&propertyType=House&amenities=Wi-Fi&maxPrice=451")
+    expect(guest.locator(".leaflet-tooltip")).to_contain_text("450.50")
     guest.get_by_role("link",name="Palm House").click()
     guest.get_by_role("link",name="Open photo 1 of 2").click()
     viewer = guest.get_by_role("dialog")
@@ -83,11 +92,17 @@ with sync_playwright() as pw:
     guest.get_by_label("Check-in").fill("2090-05-01")
     guest.get_by_label("Checkout").fill("2090-05-03")
     guest.get_by_role("button",name="Check availability and total").click()
-    expect(guest.get_by_text("₹901.00",exact=True)).to_be_visible()
+    expect(guest.get_by_text("₹926.00",exact=True)).to_be_visible()
     confirm = guest.get_by_role("button",name="Confirm reservation")
     confirm.focus()
     guest.keyboard.press("Enter")
     expect(guest.get_by_text("Palm House",exact=True)).to_be_visible()
+    booking_url = guest.url
+    guest.goto(origin + "/homes?category=Trending&instant=1&freeCancellation=1")
+    expect(guest.get_by_role("link",name="Check dates and price")).to_be_visible()
+    guest.goto(origin + "/homes?checkInDate=2090-05-01&checkOutDate=2090-05-03")
+    expect(guest.get_by_text("No matching homes")).to_be_visible()
+    guest.goto(booking_url)
     guest.get_by_role("button",name="Cancel this reservation").click()
     expect(guest.get_by_text("Goa · cancelled")).to_be_visible()
     host.goto(origin + "/host/host-home-list")

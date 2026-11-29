@@ -5,7 +5,7 @@ The reservation-only baseline is commit `90549ce`. Ownership, one occupied recor
 | Phase | Scope | Status |
 |---|---|---|
 | P1 | Ordered migration, galleries, real provider verification, Atlas, HTTPS, backups and alert delivery | In progress |
-| P2 | Discovery, geo search, listing detail and itemized quotes | Not done |
+| P2 | Discovery, geo search, listing detail and itemized quotes | Implemented locally; review data and production acceptance pending |
 | P3 | Payment holds, state transitions, refunds, amendments and payout ledger | Not done |
 | P4 | Requests, reviews, messaging and notifications | Not done |
 | P5 | Host calendar pricing, analytics, iCal and delegated capabilities | Not done |
@@ -19,8 +19,25 @@ Each phase requires a migration preview, feature and failure tests, operational 
 - **Implemented+tested** — ordered, rerunnable v1-to-v2 migration; gallery upload, append, cover replacement, captions, ordering, removal, lightbox and archive cleanup. Chromium exercised the guest viewer and rejected a cross-host multipart edit. A concurrent booking and editorial change both committed; stale gallery edits conflicted. The recorded full suite passed 35 tests.
 - **Implemented+tested** — real Cloudinary uploads, CDN fetches, gallery replacement and deletion through the controller and worker in a disposable database.
 - **Implemented+tested** — Node 22 release image, local container restart and restore, guest inventory integrity, and restored gallery order and cover. The restore drill recovered 206 fixture documents.
-- **Implemented** — Resend accepted a synthetic delivery check through its real API. Real inbox receipt and a verification link opened from that inbox remain unverified.
-- **Implemented** — release Compose, Caddy TLS, Prometheus scrape and alert rules, Alertmanager webhook configuration. Public HTTPS, external operator notification and live Atlas restore need target-specific evidence.
-- **Not done** — migration of the specified Atlas account, public promotion, verification of production backup schedule and recovery objectives. P2 awaits P1 acceptance and approval.
+- **Implemented** — Resend accepted a synthetic delivery check through its real API. Resend rejected the designated inbox with HTTP 403 because the test sender is restricted to the Resend account owner. Resend accepted a delivery test to the account owner (HTTP 200). The send-only key could not read the delivery event (HTTP 401). The recipient confirmed receipt of the Stays delivery test in Gmail. Opening a signup verification link remains unverified. Sending to other recipients still requires a verified sender domain and updated MAIL_FROM.
+- **Implemented** — release Compose, Caddy TLS, Prometheus scrape and alert rules, Alertmanager webhook configuration. Public HTTPS, external operator notification and an Atlas-managed snapshot restore still need target-specific evidence.
+- **Implemented+tested** — migrated the empty Atlas `stays` database after a clean preview. The local port-3100 service connected to Atlas, passed readiness, and served the catalogue with HTTP 200. A logical dump from Atlas restored ten collections and both migration markers into an isolated local database. The inventory verifier passed with zero bookings.
+- **Not done** — public promotion, verification of the production backup schedule and recovery objectives. The operator authorized continuing development while public launch evidence remains open.
 
 Release `b36b4d0` was deployed locally on port 3100 after a pre-migration backup and clean preview. The prior port-3000 writer was retired. A separate release-stack drill verified HTTPS against Caddy's local CA, authenticated Prometheus scraping, all four alert rules, and delivery of both firing and resolved notifications to an isolated webhook receiver. The final image restart/load smoke returned p95 15.8 ms across 100 local catalogue requests with five clients. These measurements describe the test environment. Human alert receipt, public certificate/DNS and provider-side production backup remain open.
+
+### P2 discovery and pricing
+
+- Implemented and tested in Chromium and a Mongo replica set: searchable published towns, URL-backed filters, approximate price pins on a Leaflet map, bounds queries, distance sorting, flexible weekends, linked stay dates, booking and cancellation. Existing listings can stay published without coordinates. The map shows the current results page.
+- Implemented: capacity by guest composition, pet limits, property type, room counts, language, amenities, categories, recent views, monthly availability, share link, neighbourhood, safety and house rules. Trending counts recent confirmed bookings. Rating filters depend on real review data in P4. No ratings are seeded.
+- Implemented and tested: integer-paise quotes, one-time fees, weekly/monthly discounts, configurable GST, persisted receipt lines, stale-quote rejection and concurrent retry. A single configured tax rate is suitable for testing; commercial GST treatment remains an operator decision.
+- Migration: preview then apply the existing migration command. Version `listing-discovery-v3` creates the 2dsphere and price indexes. It leaves historical receipts and legacy listings intact.
+- Open checks: external map tile availability at deployment scale, screen-reader traversal on real devices and commercial tax configuration.
+
+Interview questions for P2:
+
+1. How does a 2dsphere index distinguish nearby stays from ones merely sharing a city name?
+2. Why can a home appear available during search and still lose a booking race?
+3. Why round coordinates before storing the public map point?
+4. How does an idempotent retry retain the original total after a host changes a fee?
+5. How does a flexible weekend search exclude two nights separated by an occupied night?

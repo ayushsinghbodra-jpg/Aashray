@@ -25,6 +25,8 @@ const schema = new Schema({
       min: 1,
       validate: Number.isSafeInteger,
     },
+    party: {type:new Schema({adults:Number, children:Number, infants:Number, pets:Number},{_id:false})},
+    subtotalMinor: Number, discountMinor: Number, cleaningMinor: Number, serviceMinor: Number, gstBps: Number, gstMinor: Number,
     totalMinor: {
       type: Number,
       required: true,

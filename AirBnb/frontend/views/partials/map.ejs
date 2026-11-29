@@ -1,0 +1,6 @@
+<link rel="stylesheet" href="/leaflet/leaflet.css"><link rel="stylesheet" href="/map.css">
+<details class="stay-map"><summary>Show neighbourhood map</summary>
+<div class="map-canvas" aria-label="Map of approximate listing locations"></div>
+<% for(const item of items.filter(h=>h.point?.coordinates)){ %><a class="map-point" href="/homes/<%= item._id %>" data-lat="<%= item.point.coordinates[1] %>" data-lng="<%= item.point.coordinates[0] %>" data-price="<%= money(item.nightlyMinor) %>"><%= item.houseName %></a><% } %>
+<% if(searchable){ %><label><input type="checkbox" class="search-on-move" <%= bounded?'checked':'' %>> Search as I move the map</label><% } %>
+</details><script src="/leaflet/leaflet.js" defer></script><script src="/discovery.js" defer></script>

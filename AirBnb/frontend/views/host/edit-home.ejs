@@ -6,7 +6,14 @@
 <label>Description<textarea name="description" maxlength="3000"><%= home.description||'' %></textarea></label>
 <label>Nightly rate in INR<input name="price" type="number" min="0.01" max="9999999.99" step="0.01" value="<%= home.priceInput ?? (home.nightlyMinor?home.nightlyMinor/100:'') %>" required></label>
 <label>Maximum guests<input name="capacity" type="number" min="1" max="50" value="<%= home.capacity||1 %>" required></label>
+<label>Maximum pets<input type="number" min="0" max="10" name="maxPets" value="<%= home.maxPets||0 %>"></label>
 <label>Local time zone<input name="timezone" value="<%= home.timezone||'Asia/Kolkata' %>" required></label>
+<%- include('../partials/discovery-fields',{host:true,values:home}) %>
+<% for(const [key,label] of Object.entries(discovery.descriptions)){ %><label><%= label %><textarea name="<%= key %>" maxlength="1000"><%= home[key]||'' %></textarea></label><% } %>
+<% for(const [key,label] of [['checkInTime','Check-in time'],['checkOutTime','Checkout time']]){ %><label><%= label %><input type="time" name="<%= key %>" value="<%= home[key]||'' %>"></label><% } %>
+<fieldset><legend>Fees, discounts and stay limits</legend>
+<% for(const [key,label] of [['cleaning','Cleaning fee'],['service','Service fee']]){ %><label><%= label %> per stay (INR)<input name="<%= key %>" type="number" min="0" step=".01" value="<%= home[key] ?? (home[key+'Minor']||0)/100 %>"></label><% } %>
+<% for(const [key,label,min,max] of [['weeklyDiscount','Discount for 7+ nights (%)',0,99],['monthlyDiscount','Discount for 28+ nights (%)',0,99],['minStay','Minimum nights',1,30],['maxStay','Maximum nights',1,30]]){ %><label><%= label %><input name="<%= key %>" type="number" min="<%= min %>" max="<%= max %>" value="<%= home[key] ?? '' %>"></label><% } %></fieldset>
 <fieldset><legend>Photo gallery</legend>
 <% const photos=home.photos?.length?home.photos:home.photo?.url?[{...home.photo,_id:home._id}]:[]; if(photos.length){ %>
 <p>The first position is the cover. Use different positions for photos you keep.</p>

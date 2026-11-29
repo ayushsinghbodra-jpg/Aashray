@@ -1,0 +1,4 @@
+<fieldset><legend>Guest details</legend><p>Include infants in the occupancy count. Pets are counted separately.</p>
+<% for(const [key,label,min,max] of [['adults','Adults',1,50],['children','Children',0,49],['infants','Infants',0,49],['pets','Pets',0,10]]){ %>
+<label><%= label %><input type="number" name="<%= key %>" min="<%= min %>" max="<%= max %>" value="<%= input[key] || (key==='adults'?input.numberOfGuests:'') || '' %>"></label>
+<% } %></fieldset>

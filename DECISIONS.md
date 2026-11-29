@@ -11,3 +11,13 @@ Store an ordered array on the home. Each image has a stable ID, URL, provider as
 Use a bounded gallery of twelve images, with one upload per form submission, preserving the existing memory, request size and proxy limits. Existing clients' single-photo submissions replace the cover. Hosts using the new form can append an image, replace the cover, edit captions, order images or remove selected ones. A published home must keep at least one photo.
 
 Provider cleanup is durable. Stage new uploads for cleanup before the provider call, then remove the staging job and enqueue removed assets in the same transaction as the edit. Never infer a deletable cloud ID from a legacy URL.
+
+### P1 Atlas cutover
+
+Initialize the empty Atlas database using the release migrations. At cutover the local database held no accounts, listings or bookings. Leave its five session records local. Keep the Atlas logical restore drill separate from managed snapshot acceptance because only the latter exercises the provider backup policy.
+
+### P2 discovery and receipt compatibility
+
+Store only approximate GeoJSON neighbourhood coordinates in longitude/latitude order. Leave legacy locations unpinned until the host supplies a point. Use a 2dsphere index for distance queries. Flexible dates test contiguous candidate nights against the same occupancy records used by checkout. Search can become stale, so confirmation still writes under the unique home/night constraint.
+
+Count infants toward occupancy and track pets separately. A weekly discount begins at seven nights, monthly at 28. The monthly setting replaces the weekly one when set. Fees apply once per stay. Round discounts and configured tax to paise and persist their values alongside the booking total. Display older receipts from their original snapshot without reconstructing missing lines.

@@ -1,4 +1,18 @@
 <%- include('../partials/start',{pageTitle:home.houseName}) %><h1><%= home.houseName %></h1><%- include('../partials/gallery',{home}) %>
+<% if(typeof host!=='undefined' && host){ %><p>Hosted by <%= host.firstName %></p><% } %>
+<% if(typeof calendar!=='undefined'){ %><details><summary>Availability calendar</summary>
+<p>Stays of <%= home.minStay||1 %> to <%= home.maxStay||30 %> nights. Availability is checked again when you book.</p>
+<form method="get"><label>Month<input type="month" name="month" value="<%= calendar.month %>" required></label><button>Show month</button></form>
+<ul><% for(const day of calendar.days){ %><li><time datetime="<%= day %>"><%= day %></time> · <%= day<today(home.timezone)?'Past':calendar.occupied.includes(day)?'Unavailable':'Available' %></li><% } %></ul></details><% } %>
+<% for(const [key,label] of Object.entries(discovery.descriptions)){ if(home[key]){ %><h2><%= label %></h2><p><%= home[key] %></p><% }} %>
+<% if(home.hostLanguage){ %><p>Host language · <%= home.hostLanguage %></p><% } %>
+<% if(home.checkInTime){ %><p>Check-in from <%= home.checkInTime %></p><% } if(home.checkOutTime){ %><p>Checkout by <%= home.checkOutTime %></p><% } %>
+<p>Cancel before the local check-in date.</p>
+<details><summary>Share this listing</summary><label>Listing link<input type="url" readonly value="<%= typeof listingUrl==='string'?listingUrl:'' %>"></label></details>
+<% if(home.propertyType || home.category){ %><p><%= [home.propertyType,home.category].filter(Boolean).join(' · ') %></p><% } %>
+<% for(const key of discovery.roomFields){ if(home[key]!=null){ %><span><%= home[key] %> <%= key %> </span><% }} %>
+<% if(home.amenities?.length){ %><h2>Amenities</h2><ul><% for(const amenity of home.amenities){ %><li><%= amenity %></li><% } %></ul><% } %>
+<% if(home.point){ %><%- include('../partials/map',{items:[home],searchable:false,bounded:false}) %><% } %>
 <p><%= home.location %> · Up to <%= home.capacity %> guests · <strong><%= money(home.nightlyMinor,home.currency) %></strong> per night</p><p><%= home.description %></p><p>Local time zone: <%= home.timezone %></p><% const mine=user && home.hostId && String(user._id)===String(home.hostId); if(mine){ %><a class="action" href="/host/edit-home/<%= home.id %>">Edit listing</a><% }else{ %><a class="action" href="/book/<%= home.id %>">Choose dates</a><% } %>
 <% if(user && !mine){ %><form action="/favourites" method="post"><%- include('../partials/csrf') %><input type="hidden" name="id" value="<%= home.id %>"><button>Save to favourites</button></form>
 <details><summary>Ask the host about this stay</summary><form action="/homes/<%= home.id %>/contact" method="post"><%- include('../partials/csrf') %><label>Question<textarea name="message" maxlength="1000" required></textarea></label><label><input type="checkbox" name="consent" required> Share my email address with this host so they can reply.</label><button>Send question</button></form></details>

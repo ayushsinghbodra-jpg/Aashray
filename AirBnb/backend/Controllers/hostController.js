@@ -75,6 +75,7 @@ exports.save = async (req, res) => {
     'Choose draft or published.'
   );
   const data = {
+    ...require('../lib/discovery').listingDetails(b),
     houseName: field(b.houseName, 120),
     description: field(b.description || '', 3000, false),
     location: field(b.location, 160),
@@ -84,6 +85,20 @@ exports.save = async (req, res) => {
     timezone,
     status: b.status,
   };
+  for (const key of ['weeklyDiscount','monthlyDiscount','minStay','maxStay']) {
+    if (b[key] !== undefined) {
+      const stay = key.endsWith('Stay');
+      data[key] = b[key] === '' ? null : integer(b[key], stay ? 1 : 0, stay ? 30 : 99);
+    }
+  }
+  for (const key of ['cleaning', 'service']) {
+    if (b[key] !== undefined) {
+      requireThat(typeof b[key] === 'string' && (!b[key] || /^\d{1,7}(\.\d{1,2})?$/.test(b[key])), 'Enter fees in INR with up to two decimal places.');
+      data[key+'Minor'] = Math.round(Number(b[key]) * 100);
+    }
+  }
+  const merged = {...req.home?.toObject(), ...data};
+  requireThat((merged.minStay || 1) <= (merged.maxStay || 30), 'Minimum stay exceeds maximum stay.');
   const plan = planGallery(req.home, b, Boolean(req.file));
   if (req.home)
     requireThat(
@@ -139,6 +154,8 @@ exports.formError = (err, req, res, next) => {
     houseName: b.houseName,
     location: b.location,
     description: b.description,
+    ...Object.fromEntries(['category','propertyType','bedrooms','beds','bathrooms','latitude','longitude','minStay','maxStay','weeklyDiscount','monthlyDiscount','cleaning','service','maxPets','hostLanguage','houseRules','safetyInfo','neighbourhood','checkInTime','checkOutTime'].map(k => [k,b[k]])),
+    amenities: [].concat(b.amenities || []),
     priceInput: b.price,
     capacity: b.capacity,
     timezone: b.timezone,

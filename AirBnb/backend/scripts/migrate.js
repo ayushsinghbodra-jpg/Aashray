@@ -136,7 +136,7 @@ async function migrateReservations(db, manifest, apply) {
   return { ...result, applied: true };
 }
 const galleryVersion = 'listing-gallery-v2';
-async function migrate(db, manifest = {}, apply = false) {
+async function galleries(db, manifest = {}, apply = false) {
   const result = await migrateReservations(db, manifest, apply);
   if (result.issues.length) return result;
   const versions = db.collection('schema_versions');
@@ -172,6 +172,17 @@ async function migrate(db, manifest = {}, apply = false) {
     { upsert: true }
   );
   return { ...result, applied: true, galleryHomes };
+}
+const discoveryVersion = 'listing-discovery-v3';
+async function migrate(db, manifest = {}, apply = false) {
+  const result = await galleries(db, manifest, apply);
+  const versions = db.collection('schema_versions');
+  if (result.issues.length || await versions.findOne({_id: discoveryVersion})) return result;
+  if (apply) {
+    await Home.createIndexes();
+    await versions.updateOne({_id:discoveryVersion}, {$set:{appliedAt:new Date()}}, {upsert:true});
+  }
+  return {...result, discoveryIndexes: apply ? 'applied' : 'pending'};
 }
 async function main() {
   const file = process.argv.find((a) => a.startsWith('--manifest='))?.slice(11);

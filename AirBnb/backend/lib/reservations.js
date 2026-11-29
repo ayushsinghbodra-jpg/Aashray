@@ -26,9 +26,12 @@ async function confirm(user, input, secret) {
   );
   const key = { userId: user._id, requestKey: input.requestKey };
   function replay(existing) {
+    const {guests,party} = require('./domain').partyOf(input);
+    const previousParty = existing.snapshot.party;
     requireThat(
+      (!!party === !!previousParty && (!party || Object.entries(party).every(([key,value])=>previousParty[key]===value))) &&
       String(existing.homeId) === input.homeId &&
-        existing.numberOfGuests === Number(input.numberOfGuests) &&
+        existing.numberOfGuests === guests &&
         existing.checkInDate.toISOString().slice(0, 10) === input.checkInDate &&
         existing.checkOutDate.toISOString().slice(0, 10) === input.checkOutDate,
       'This confirmation belongs to another stay.',

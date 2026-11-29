@@ -1,0 +1,3 @@
+<% if(receipt.subtotalMinor != null){ %><dl>
+<% for(const [key,label] of [['subtotalMinor','Nightly subtotal'],['discountMinor','Long-stay discount'],['cleaningMinor','Cleaning fee'],['serviceMinor','Service fee'],['gstMinor','GST']]){ %>
+<dt><%= label %></dt><dd><%= key==='discountMinor' && receipt[key]?'−':'' %><%= money(receipt[key]) %></dd><% } %></dl><% } %>

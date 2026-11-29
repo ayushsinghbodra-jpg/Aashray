@@ -41,6 +41,7 @@ function localBrowserOrigin(origin, req, configured) {
 function createApp(store) {
   const app = express(),
     frontend = path.join(__dirname, '../frontend');
+  app.locals.discovery = require('./lib/discovery');
   const production = process.env.NODE_ENV === 'production';
   app.disable('x-powered-by');
   if (process.env.TRUST_PROXY_HOPS)
@@ -55,7 +56,7 @@ function createApp(store) {
       'Referrer-Policy': 'strict-origin',
       'X-Frame-Options': 'DENY',
       'Content-Security-Policy':
-        "default-src 'self'; img-src 'self' https://res.cloudinary.com; style-src 'self'; script-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+        "default-src 'self'; img-src 'self' https://tile.openstreetmap.org https://res.cloudinary.com; style-src 'self'; script-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
     });
     if (production) res.set('Strict-Transport-Security', 'max-age=31536000');
     const start = Date.now();
@@ -106,6 +107,9 @@ function createApp(store) {
         .join('\n') + '\n'
     );
   });
+  app.use('/leaflet', express.static(path.dirname(require.resolve('leaflet'))));
+  app.get('/discovery.js', (req,res) => res.sendFile(path.join(frontend,'public/discovery.js')));
+  app.get('/map.css', (req,res) => res.sendFile(path.join(frontend,'public/map.css')));
   app.get('/gallery.js',(req,res)=>res.sendFile(path.join(frontend,'public/gallery.js')));
   app.get('/output.css', (req, res) =>
     res.sendFile(path.join(frontend, 'public/output.css'))

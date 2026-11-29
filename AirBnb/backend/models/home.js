@@ -5,6 +5,15 @@ const schema = new Schema(
     houseName: { type: String, required: true, maxlength: 120 },
     location: { type: String, required: true, maxlength: 160 },
     description: { type: String, maxlength: 3000 },
+    cleaningMinor: Number, serviceMinor: Number, weeklyDiscount: Number, monthlyDiscount: Number, minStay: Number, maxStay: Number,
+    maxPets: Number,
+    propertyType: String,
+    category: String, hostLanguage:String, houseRules:String, safetyInfo:String, neighbourhood:String, checkInTime:String, checkOutTime:String,
+    amenities: [String],
+    bedrooms: Number,
+    beds: Number,
+    bathrooms: Number,
+    point: {type: new Schema({type:{type:String,enum:['Point'],required:true},coordinates:{type:[Number],required:true}}, {_id:false})},
     capacity: {
       type: Number,
       required: true,
@@ -33,6 +42,8 @@ const schema = new Schema(
   },
   { timestamps: true }
 );
+schema.index({ point: '2dsphere' });
+schema.index({ status: 1, nightlyMinor: 1, _id: -1 });
 schema.index({ hostId: 1, _id: -1 });
 schema.index({ status: 1, _id: -1 });
 schema.index({ status: 1, location: 1, _id: -1 });
