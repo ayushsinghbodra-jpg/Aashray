@@ -45,10 +45,19 @@ with sync_playwright() as pw:
     heading = public.locator("main h1").first
     assert heading.evaluate("el => getComputedStyle(el).animationName") == "title-in"
     palette = "getComputedStyle(document.documentElement).getPropertyValue('--paper').trim()"
-    assert public.evaluate(palette) == "#91132e"
+    assert public.evaluate(palette) == "#ffffff"
+    photo = public.locator(".hero img")
+    assert photo.evaluate("el => getComputedStyle(el).mixBlendMode") == "normal"
+    assert photo.evaluate("el => getComputedStyle(el).filter") == "none"
+    idea = public.locator(".idea-grid summary").first
+    idea.focus()
+    public.keyboard.press("Enter")
+    public.get_by_role("link", name="Search stays in Goa").click()
+    expect(public.locator("[name=location]")).to_have_value("Goa")
+    public.goto(origin+"/homes")
     capture(public,"search-empty")
     public.emulate_media(color_scheme="dark",reduced_motion="reduce")
-    assert public.evaluate(palette) == "#330916"
+    assert public.evaluate(palette) == "#ffffff"
     assert heading.evaluate("el => getComputedStyle(el).animationName") == "none"
     capture(public,"search-dark")
     axe=Path(__file__).resolve().parents[3]/"frontend/node_modules/axe-core/axe.min.js"

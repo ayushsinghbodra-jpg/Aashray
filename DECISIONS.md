@@ -31,7 +31,7 @@ For a paid amendment, retain the original booking and reserve only additional ni
 
 ### Guest and host redesign
 
-Keep Express, EJS and progressive enhancement so a reservation still uses the same CSRF-protected server form and transactional entry point. Instrument Serif and DM Sans are self-hosted with their bundled licenses. The catalogue hero uses Pexels exterior photograph 106399. The light and dark palettes share semantic tokens. A native modal supplies focus containment. The offline worker provides recovery instructions and never caches an account document or replays a submission.
+Keep Express, EJS and progressive enhancement so a reservation still uses the same CSRF-protected server form and transactional entry point. Instrument Serif and DM Sans are self-hosted with their bundled licenses. The catalogue hero uses Pexels exterior photograph 106399. The interface uses shared semantic colour tokens. A native modal supplies focus containment. The offline worker provides recovery instructions and never caches an account document or replays a submission.
 
 A ten-minute inventory hold starts on instant checkout or host acceptance. Razorpay's hosted link can outlive the hold. The capture transaction checks the Stays deadline and frozen INR amount, and schedules repayment of a late charge. Every retry uses its original booking reference. Promo discounts apply to the nightly subtotal after length-of-stay discounts. Gift balance applies after fees and tax. Wallet debits, nightly inventory and booking creation commit together. Releasing a booking restores its gift balance once.
 
@@ -55,4 +55,4 @@ The filter drawer counts listings through the same MongoDB search pipeline as th
 
 ### Site-wide red theme and motion
 
-Crimson surfaces, wine backgrounds and rose text carry through the shared layouts, map controls and offline fallback. The hero uses a red duotone. Listing galleries retain the original photographs so guests can judge the rooms. Page transitions, card entrances, gallery navigation and control feedback respect the device’s reduced-motion setting.
+White surfaces, blush secondary panels and crimson actions carry through the shared layouts, map controls and offline fallback across system colour preferences. House photography keeps its original colours. Six editorial trip ideas expand and link to city searches. They are labeled AI-generated and stay separate from listing inventory. Page transitions, card entrances, gallery navigation and control feedback respect the device’s reduced-motion setting.

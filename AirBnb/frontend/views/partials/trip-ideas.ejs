@@ -1,0 +1,18 @@
+<section class="trip-ideas" aria-labelledby="ideas-heading">
+  <h2 id="ideas-heading">Trip ideas</h2>
+  <p class="muted">AI-generated itineraries. Explore a city to see its available listings.</p>
+  <div class="idea-grid">
+    <% for (const [city, title, itinerary] of [
+      ['Goa', 'A slow weekend by the sea', 'Leave the first evening open for a beach walk. The next morning, browse a local market and bring breakfast back to your stay.'],
+      ['Jaipur', 'Two days of colour and craft', 'Spend one morning exploring the old city. Set aside the afternoon for a textile shop and leave a quiet evening between outings.'],
+      ['Munnar', 'A hillside reading retreat', 'Start early for a walk among the hills, then spend a rainy afternoon with a book and a pot of tea.'],
+      ['Kochi', 'An art-filled harbour break', 'Allow a morning for galleries around Fort Kochi. Finish the day on foot along the waterfront.'],
+      ['Mysuru', 'A garden-city weekend', 'Plan one morning around the palace district and another around a neighbourhood market, with time for a leisurely dosa breakfast.'],
+      ['Puducherry', 'A coastal cycling escape', 'Explore the old streets before the day heats up, then trade the bicycle for an evening promenade walk.']
+    ]) { %>
+      <details><summary><%= city %> · <%= title %></summary>
+        <p><%= itinerary %></p><a href="/homes?location=<%= encodeURIComponent(city) %>">Search stays in <%= city %></a>
+      </details>
+    <% } %>
+  </div>
+</section>

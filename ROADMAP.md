@@ -67,7 +67,7 @@ The P3 suite passed 46 tests, including the Chromium journey, provider-response 
 
 | Area | Status | What the demo exercises |
 |---|---|---|
-| Design system and discovery | Tested | Pine/ivory tokens, dark and reduced-motion preferences, self-hosted typography, location and flexible dates, category rail, map pins, pricing histogram, gallery, compare up to three listings and real dated totals. The lowest-total badge compares results on the current page. |
+| Design system and discovery | Tested | White and crimson tokens, reduced-motion preferences, self-hosted typography, location and flexible dates, category rail, map pins, pricing histogram, gallery, compare up to three listings and real dated totals. The lowest-total badge compares results on the current page. |
 | Guest checkout and trips | Tested with a merchant fixture | Host acceptance moves a request into checkout. The hosted link redirects, a signed capture confirms the reservation, a duplicate is harmless, cancellation queues the refund, and settlement updates the guest trip. Calendar and PDF downloads require booking ownership. |
 | Host operations | Tested on Chromium and MongoDB | Publish, caption/reorder photos, guided editing, local draft, blocks, pricing and co-host access. Earnings are a simulated payout ledger. Calendar import accepts expanded all-day events supplied by the host. |
 | Community and integrity | Tested locally | Member-only messages, saved reply, named and revocable shared wishlists, review eligibility and blind reveal, reminders and price watches. Published categories contribute to the listing rating once. |
@@ -137,4 +137,4 @@ A local real-provider check passed Cloudinary gallery create, append, replace, C
 
 The coral redesign includes filter counts, booking status labels and countdowns, distinct calendar states, a host Today panel, and profile recognition based on completed stays. Screenshot fixtures use simulated payments. The ordinary deployment uses reservation-only checkout.
 
-The site-wide crimson theme includes a burgundy dark mode and reduced-motion support. Browser coverage includes search, guest, host, operator and offline screens at 375, 768 and 1280 pixels.
+The site-wide white and crimson theme includes natural-colour photography, six expandable trip ideas and reduced-motion support. Browser coverage includes search, guest, host, operator and offline screens at 375, 768 and 1280 pixels.
