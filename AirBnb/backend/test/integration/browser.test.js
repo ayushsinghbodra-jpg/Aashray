@@ -51,6 +51,25 @@ for (const width of [375, 768, 1280])
           res.json(job?.payload || {});
         });
         // Only the disposable browser harness can enable the fake merchant.
+        harness.post('/fixture-reviewed-host', async (req, res) => {
+          const host = await User.findOne({ email: 'host@example.test' });
+          const reviewed = {
+            hostId: host._id,
+            status: 'completed',
+            checkOutDate: new Date(Date.now() - 86400000),
+            reviewsVisible: true,
+            guestReview: {
+              accuracy: 5,
+              cleanliness: 5,
+              value: 5,
+              communication: 5,
+            },
+          };
+          await Booking.collection.insertMany(
+            Array.from({ length: 10 }, () => ({ ...reviewed }))
+          );
+          res.json({ path: '/profiles/' + host.id });
+        });
         harness.post('/fixture-merchant', (req, res) => {
           process.env.STAYS_PAYMENTS = 'razorpay-test';
           process.env.RAZORPAY_KEY_ID = 'rzp_test_fixture';

@@ -165,3 +165,35 @@ test('one-sided reviews open at the checkout-local midnight across the DST chang
     '2026-11-07T18:30:00.000Z'
   );
 });
+test('flexible any-month search spans a year, and discount thresholds apply only at 7 and 28 nights', () => {
+  const { flexibleRanges, addDays } = require('../lib/calendar');
+  const ranges = flexibleRanges(
+    { flexible: 'weekend', horizon: 'year' },
+    new Date('2089-01-01T12:00:00Z')
+  );
+  assert.ok(ranges.length >= 52 && ranges.at(-1)[0] >= '2089-12-24');
+  assert.throws(() =>
+    flexibleRanges({ flexible: 'week', horizon: 'year', month: '2089-01' })
+  );
+  const { quote } = require('../lib/domain');
+  const home = {
+    capacity: 2,
+    nightlyMinor: 10000,
+    timezone: 'UTC',
+    weeklyDiscount: 10,
+    monthlyDiscount: 20,
+  };
+  for (const [length, discount] of [
+    [6, 0],
+    [7, 7000],
+    [27, 27000],
+    [28, 56000],
+  ]) {
+    const result = quote(home, {
+      checkInDate: '2090-01-01',
+      checkOutDate: addDays('2090-01-01', length),
+      numberOfGuests: 1,
+    });
+    assert.equal(result.snapshot.discountMinor, discount);
+  }
+});

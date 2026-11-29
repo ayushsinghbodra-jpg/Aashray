@@ -1,0 +1,26 @@
+services:
+  - type: web
+    name: stays-staging
+    runtime: docker
+    plan: free
+    branch: main
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health/ready
+    dockerCommand: sh -c 'export PUBLIC_ORIGIN="$RENDER_EXTERNAL_URL" RELEASE_ID="$RENDER_GIT_COMMIT"; node scripts/migrate.js --apply && exec node app.js'
+    envVars:
+      - key: TRUST_PROXY_HOPS
+        value: "1"
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: MONGODB_URI
+        sync: false
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
+        sync: false
+      - key: MAIL_FROM
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false

@@ -60,3 +60,9 @@ Set `STAYS_ADMIN_IDS` to the comma-separated MongoDB IDs of designated verified 
 The monitoring Compose file includes an optional `dashboard` profile. Set `STAYS_DASHBOARD_PASSWORD_FILE` to a private file containing an administrator password when enabling it. Grafana binds to loopback port 3300 and provisions the Stays dashboard against the existing Prometheus service. It shows scrape availability, reservation requests, conflicts, server errors and delivery backlog. The operator must supply a reachable Alertmanager receiver for delivery verification.
 
 Run the read-only catalogue load scenario with five concurrent clients using `docker run --rm --network host -i grafana/k6:0.57.0 run - < ops/k6.js`. The default targets the local service on port 3000. The scenario checks both the HTML and response status and has a one-second p95 threshold. Payment and account flows have separate disposable tests.
+
+## Render staging
+
+Connect this repository to a Render Blueprint using the root `render.yaml`. Supply a staging-specific replica-set database URI with the rotated Atlas credential and a database name. Enter Resend and Cloudinary values in the Render environment. Allow the Render service outbound IPs in Atlas. The container uses Render's HTTPS origin, applies migrations, then serves traffic when the readiness check passes. Checkout defaults to reservation-only. Free staging can sleep, so its in-process jobs resume when it wakes.
+
+For acceptance, open the public hostname on an independent device, verify a disposable account by email, follow a password reset, publish a gallery, load its CDN photos, and archive the fixture. Use an actual Alertmanager firing event to test the operator receiver. Record the staging hostname and delivery evidence separately from local provider checks.

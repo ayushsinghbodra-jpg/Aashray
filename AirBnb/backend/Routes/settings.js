@@ -10,9 +10,13 @@ r.get('/profiles/:id', async (req, res) => {
   const profile = await User.findOne({
     _id: req.params.id,
     disabledAt: null,
-  }).select('firstName about languages verifiedAt');
+  }).select('firstName about languages verifiedAt userType');
   requireThat(profile, 'Profile unavailable.', 404);
-  res.render('profile', { profile });
+  const recognition =
+    profile.userType === 'host'
+      ? await require('../lib/host-recognition').hostRecognition(profile._id)
+      : null;
+  res.render('profile', { profile, recognition });
 });
 r.get('/protection', (req, res) => res.render('protection'));
 r.use('/settings', authenticated);

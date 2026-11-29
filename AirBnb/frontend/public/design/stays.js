@@ -121,7 +121,39 @@ if (filters && typeof HTMLDialogElement !== 'undefined') {
   trigger.textContent = filters.querySelector('summary').textContent;
   trigger.setAttribute('aria-haspopup', 'dialog');
   filters.replaceWith(trigger, dialog);
-  trigger.onclick = () => dialog.showModal();
+  document
+    .querySelector('nav[aria-label="Browse by category"]')
+    ?.after(trigger);
+  let timer, pending;
+  function refreshCount() {
+    clearTimeout(timer);
+    pending?.abort();
+    if (!dialog.open) return;
+    const controller = new AbortController();
+    pending = controller;
+    apply.textContent = 'Checking homes…';
+    timer = setTimeout(async () => {
+      try {
+        const params = new URLSearchParams(new FormData(apply.form));
+        const response = await fetch('/homes/count?' + params, {
+          signal: controller.signal,
+        });
+        if (!response.ok) throw Error();
+        const { total } = await response.json();
+        if (!controller.signal.aborted)
+          apply.textContent =
+            'Show ' + total + (total === 1 ? ' home' : ' homes');
+      } catch {
+        if (!controller.signal.aborted) apply.textContent = 'Show homes';
+      }
+    }, 180);
+  }
+  apply.form.addEventListener('input', refreshCount);
+  dialog.addEventListener('close', refreshCount);
+  trigger.onclick = () => {
+    dialog.showModal();
+    refreshCount();
+  };
 }
 const more = document.querySelector('[data-next-page]');
 if (more && window.IntersectionObserver && !navigator.connection?.saveData) {
@@ -425,3 +457,29 @@ document.addEventListener('submit', (event) => {
 window.addEventListener('pageshow', () => {
   pageStatus.hidden = true;
 });
+
+for (const timer of document.querySelectorAll('[data-hold-until]')) {
+  const navigation = performance.getEntriesByType('navigation')[0];
+  const deadline =
+    Date.parse(timer.dataset.holdUntil) -
+    Number(timer.dataset.serverTime) +
+    (navigation?.responseStart || 0);
+  function render() {
+    const left = Math.max(0, Math.ceil((deadline - performance.now()) / 1000));
+    timer.textContent = left
+      ? 'Dates held for ' +
+        Math.floor(left / 60) +
+        ':' +
+        String(left % 60).padStart(2, '0')
+      : 'Date hold expired. Refresh for the latest booking status.';
+    if (!left) {
+      clearInterval(interval);
+      const pay = timer
+        .closest('article')
+        ?.querySelector('form[action$="/pay"] button');
+      if (pay) pay.disabled = true;
+    }
+  }
+  const interval = setInterval(render, 1000);
+  render();
+}

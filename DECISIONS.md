@@ -44,3 +44,11 @@ Only participants in a completed stay can review. Reviews reveal together or at 
 Operators are configured by account ID in `STAYS_ADMIN_IDS`. Store secrets in the deployment secret store. TOTP enrollment uses authenticated encryption derived from the session secret; plan re-enrollment or recovery when rotating it. Device access is revoked by increasing the account version. Account closure removes login identifiers, private lists and public profile fields. Receipts, past messages and support history are retained as described in the UI.
 
 Browser tests take full-page screenshots and compare downsampled colour grids at three widths. This detects large layout changes and tolerates dynamic references and differences in font rasterisation. Inspect individual screenshots for typography and pixel-level defects. Generate new grids only after reviewing an intentional UI change with `STAYS_UPDATE_VISUALS=1`. CI keeps the full-resolution PNGs as artifacts.
+
+### Launch-readiness polish
+
+The brand uses deep coral (#A33148) with a lighter dark-mode accent. Errors have a warning glyph, a dark text treatment and a thick leading border. Reservation badges include a symbol and text. Occupied nights share the booked/held treatment while host and imported blocks use the blocked treatment. A quote with dates shows the trip total and cancellation cutoff.
+
+The filter drawer counts listings through the same MongoDB search pipeline as the results, before pagination. An aborted or failed preview leaves the search form usable. The checkout timer measures elapsed time from the server-rendered deadline. The transaction still decides whether a capture can claim the nights.
+
+“Standout host” uses Stays criteria. In the last 365 days the host needs at least ten completed stays and five published guest reviews averaging at least 4.8 across their category ratings. Hidden reviews and cancelled stays contribute nothing. An any-month flexible search spans the next 365 days. Weekly and monthly discounts retain their existing seven- and 28-night thresholds.

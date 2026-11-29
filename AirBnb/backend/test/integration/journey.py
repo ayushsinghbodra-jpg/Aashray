@@ -151,6 +151,12 @@ with sync_playwright() as pw:
     assert guest.request.get(origin + "/locations?q=.%2A").json() == []
     guest.goto(origin + "/homes?flexible=weekend&month=2090-05&sort=distance&nearLat=15&nearLng=74")
     expect(guest.get_by_role("link",name="Check dates and price")).to_have_attribute("href", re.compile("checkInDate=2090-05-05&checkOutDate=2090-05-07"))
+    guest.get_by_role("button",name="Filters",exact=True).click()
+    expect(guest.get_by_role("button",name="Show 1 home",exact=True)).to_be_visible()
+    guest.get_by_label("Minimum nightly price (INR)").fill("999")
+    expect(guest.get_by_role("button",name="Show 0 homes")).to_be_visible()
+    capture(guest,"filter-count")
+    guest.get_by_role("button",name="Close",exact=True).click()
     capture(guest,"search-results")
     guest.locator('[form="compare-form"]').first.check()
     guest.get_by_role("button",name="Compare 1 selected home").click()
@@ -220,6 +226,16 @@ with sync_playwright() as pw:
     assert other.request.get(guest.url+"/receipt.pdf").status == 404
     booking_url = guest.url
     capture(guest,"confirmation")
+    host.goto(origin+"/host/host-home-list")
+    host.get_by_label("First blocked night").fill("2090-05-05")
+    host.get_by_label("First available date after block").fill("2090-05-06")
+    host.get_by_role("button",name="Block dates").click()
+    guest.goto(detail_url+"?month=2090-05")
+    guest.get_by_text("Availability calendar",exact=True).click()
+    expect(guest.locator(".night-booked")).to_have_count(2)
+    expect(guest.locator(".night-blocked")).to_have_count(1)
+    capture(guest,"availability")
+    guest.goto(booking_url)
     blocked=guest.request.post(origin+"/settings/delete",headers={"Origin":origin},form={"_csrf":guest.locator('[name="_csrf"]').first.input_value(),"password":password,"confirm":"delete"})
     assert blocked.status==409
     ics=guest.request.get(booking_url+"/trip.ics")
@@ -231,7 +247,7 @@ with sync_playwright() as pw:
     expect(guest.get_by_text("No matching homes")).to_be_visible()
     guest.goto(booking_url)
     guest.get_by_role("button",name="Cancel this reservation").click()
-    expect(guest.get_by_text("Goa · cancelled")).to_be_visible()
+    expect(guest.locator(".trip-status").filter(has_text="cancelled")).to_be_visible()
     host.goto(origin + "/host/host-home-list")
     capture(host,"host-dashboard")
     pricing=origin+"/host/pricing/"+detail_url.split("/")[-1]
@@ -276,7 +292,9 @@ with sync_playwright() as pw:
     host.goto(origin+"/host/host-home-list")
     host.get_by_role("button",name="Accept request").click()
     guest.goto(requested_url)
-    expect(guest.get_by_text("Goa · pending")).to_be_visible()
+    expect(guest.locator(".trip-status").filter(has_text="pending")).to_be_visible()
+    expect(guest.locator("[data-hold-until]")).to_contain_text(re.compile(r"Dates held for (10:00|9:\d{2})"))
+    capture(guest,"checkout-countdown")
     guest.route("https://rzp.io/fixture/**", lambda route:route.fulfill(content_type="text/html",body="<h1>Fixture payment method</h1>"))
     guest.get_by_role("button",name="Open Razorpay test checkout").click()
     expect(guest.get_by_role("heading",name="Fixture payment method")).to_be_visible()
@@ -288,11 +306,11 @@ with sync_playwright() as pw:
     for attempt in range(2):
         assert guest.request.post(origin+"/webhooks/razorpay",data=raw,headers={"content-type":"application/json","x-razorpay-signature":signature}).status==200
     guest.goto(requested_url)
-    expect(guest.get_by_text("Goa · confirmed")).to_be_visible()
+    expect(guest.locator(".trip-status").filter(has_text="confirmed")).to_be_visible()
     guest.get_by_role("button",name="Cancel this reservation").click()
     assert guest.request.post(origin+"/fixture-refund").status==204
     guest.goto(requested_url)
-    expect(guest.get_by_text("Goa · refunded")).to_be_visible()
+    expect(guest.locator(".trip-status").filter(has_text="refunded")).to_be_visible()
     capture(guest,"refunded-trip")
     guest.goto(origin+"/settings")
     assert guest.request.get(origin+"/sitemap.xml?page=1").status==200
@@ -354,4 +372,8 @@ with sync_playwright() as pw:
     expect(guest).to_have_url(origin+"/homes")
     guest.goto(origin+"/settings")
     expect(guest).to_have_url(origin+"/auth/login")
+    profile_path=host.request.post(origin+"/fixture-reviewed-host").json()["path"]
+    host.goto(origin+profile_path)
+    expect(host.get_by_text("★ Standout host")).to_be_visible()
+    capture(host,"standout-host")
     browser.close()

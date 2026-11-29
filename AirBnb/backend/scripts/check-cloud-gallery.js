@@ -12,7 +12,7 @@ const { migrate } = require('./migrate');
 async function main() {
   assert.ok(
     process.env.TEST_MONGODB_URI,
-    'Set TEST_MONGODB_URI to a disposable replica set.',
+    'Set TEST_MONGODB_URI to a disposable replica set.'
   );
   await mongoose.connect(process.env.TEST_MONGODB_URI, {
     dbName: 'stays_cloud_check_' + randomUUID().replaceAll('-', ''),
@@ -22,11 +22,17 @@ async function main() {
   let stage = 'initialize';
   try {
     await migrate(mongoose.connection.db, {}, true);
-    const user = { _id: new mongoose.Types.ObjectId() };
+    const user = await require('../models/user').create({
+      firstName: 'Provider fixture',
+      email: 'host@example.invalid',
+      password: randomUUID(),
+      userType: 'host',
+      verifiedAt: new Date(),
+    });
     const file = {
       buffer: Buffer.from(
         'iVBORw0KGgoAAAANSUhEUgAAAAIAAAACAQMAAABIeJ9nAAAAA1BMVEUAAP+KeNJXAAAADElEQVQI12NgYGAAAAAEAAEnNCcKAAAAAElFTkSuQmCC',
-        'base64',
+        'base64'
       ),
     };
     let home;
@@ -53,7 +59,7 @@ async function main() {
             newCaption: caption,
           },
         },
-        { redirect() {} },
+        { redirect() {} }
       );
       home = await Home.findOne({ hostId: user._id });
       for (const p of home.photos) ids.add(p.public_id);
@@ -61,7 +67,7 @@ async function main() {
     stage = 'verify gallery order';
     assert.deepEqual(
       home.photos.map((p) => p.caption),
-      ['New cover', 'Second'],
+      ['New cover', 'Second']
     );
     stage = 'verify replaced asset cleanup';
     assert.equal(await Job.countDocuments(), 1);
@@ -93,7 +99,7 @@ async function main() {
       assert.ok(absent, 'Asset remained at provider');
     }
     console.log(
-      'PASS: real gallery create, append, replace, CDN read, archive and cleanup.',
+      'PASS: real gallery create, append, replace, CDN read, archive and cleanup.'
     );
   } catch (e) {
     throw Error(
@@ -103,7 +109,7 @@ async function main() {
         ')' +
         (e.code === 'ERR_ASSERTION'
           ? ' actual=' + String(e.actual) + ' expected=' + String(e.expected)
-          : ''),
+          : '')
     );
   } finally {
     try {

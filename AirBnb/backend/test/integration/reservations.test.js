@@ -749,3 +749,30 @@ test('failed delivery enters the dead-letter queue and an audited retry retains 
     global.fetch = original;
   }
 });
+test('standout-host recognition uses only completed stays and visible reviews within the year', async () => {
+  const { hostRecognition } = require('../../lib/host-recognition');
+  const hostId = new mongoose.Types.ObjectId(),
+    now = new Date('2090-08-01');
+  const row = {
+    hostId,
+    status: 'completed',
+    checkOutDate: new Date('2090-07-01'),
+    reviewsVisible: true,
+    guestReview: { cleanliness: 5, value: 5, accuracy: 5, communication: 5 },
+  };
+  await Booking.collection.insertMany(
+    Array.from({ length: 9 }, () => ({ ...row }))
+  );
+  await Booking.collection.insertOne({
+    ...row,
+    checkOutDate: new Date('2088-01-01'),
+  });
+  assert.equal(await hostRecognition(hostId, now), null);
+  await Booking.collection.insertOne({ ...row, reviewsVisible: false });
+  assert.equal((await hostRecognition(hostId, now)).reviews, 9);
+  await Booking.collection.updateMany(
+    { hostId },
+    { $set: { 'guestReview.value': 1 } }
+  );
+  assert.equal(await hostRecognition(hostId, now), null);
+});

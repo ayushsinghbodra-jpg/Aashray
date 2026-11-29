@@ -6,6 +6,10 @@ const { integer, nights, field, requireThat } = require('../lib/domain');
 exports.catalog = async (req, res) => {
   const input = req.query,
     page = integer(input.page || 1, 1, 10000);
+  requireThat(
+    !input.horizon || input.flexible,
+    'Choose a weekend or a week for an any-month search.'
+  );
   const filter = { status: 'published' };
   if (input.location) filter.location = field(input.location, 160);
   const { guests, party } = require('../lib/domain').partyOf(input);
@@ -134,6 +138,13 @@ exports.catalog = async (req, res) => {
     if (!input.sort || input.sort === 'newest')
       sort = { bookingCount: -1, _id: -1 };
   }
+  if (req.path === '/homes/count') {
+    const [result] = await Home.aggregate([
+      ...pipe,
+      { $count: 'total' },
+    ]).collation({ locale: 'en', strength: 2 });
+    return res.json({ total: result?.total || 0 });
+  }
   pipe.push({ $sort: sort }, { $skip: (page - 1) * 20 }, { $limit: 21 });
   const rows = await Home.aggregate(pipe).collation({
     locale: 'en',
@@ -153,6 +164,7 @@ exports.catalog = async (req, res) => {
     'infants',
     'pets',
     'flexible',
+    'horizon',
     'month',
     'sort',
     'nearLat',
@@ -240,10 +252,12 @@ exports.detail = async (req, res) => {
     require('../lib/domain').today(home.timezone).slice(0, 7);
   const days = monthDays(month);
   const [occupied, host] = await Promise.all([
-    Night.distinct('day', {
+    Night.find({
       homeId: home._id,
       day: { $gte: days[0], $lte: days.at(-1) },
-    }),
+    })
+      .select('day bookingId')
+      .lean(),
     User.findById(home.hostId).select('firstName').lean(),
   ]);
   req.session.recentHomes = [
@@ -298,7 +312,16 @@ exports.detail = async (req, res) => {
     home,
     host,
     listingUrl: process.env.PUBLIC_ORIGIN + '/homes/' + home.id,
-    calendar: { month, days, occupied },
+    recognition: host
+      ? await require('../lib/host-recognition').hostRecognition(home.hostId)
+      : null,
+    calendar: {
+      month,
+      days,
+      states: Object.fromEntries(
+        occupied.map((n) => [n.day, n.bookingId ? 'Booked' : 'Blocked'])
+      ),
+    },
   });
 };
 exports.favourites = async (req, res) => {

@@ -21,9 +21,16 @@ function flexibleRanges(input, now = new Date()) {
   const current = today('Asia/Kolkata', now);
   const length = { weekend: 2, week: 7 }[input.flexible];
   requireThat(length === 2 || length === 7, 'Choose a weekend or a week.');
+  const anyMonth = input.horizon === 'year';
+  requireThat(
+    !input.horizon || (anyMonth && !input.month),
+    'Choose a specific month or any month.'
+  );
   const starts = input.month
     ? monthDays(input.month)
-    : Array.from({ length: 90 }, (_, i) => addDays(current, i));
+    : Array.from({ length: anyMonth ? 365 : 90 }, (_, i) =>
+        addDays(current, i)
+      );
   return starts
     .filter(
       (day) =>

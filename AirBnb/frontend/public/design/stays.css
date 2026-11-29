@@ -15,12 +15,12 @@
   --surface: #fffdf8;
   --ink: #182822;
   --muted: #4d6056;
-  --pine: #205647;
-  --on-pine: white;
+  --brand: #a33148;
+  --on-brand: white;
   --sand: #eee8dc;
   --line: #b7bcb0;
   --focus: #005fcc;
-  --error: #8a2922;
+  --error: #452e20;
   --shadow: 0 12px 36px #16372a12;
   --control: 10px;
   --card: 16px;
@@ -39,12 +39,12 @@
     --surface: #192923;
     --ink: #f4f2ea;
     --muted: #c1cbbf;
-    --pine: #9bd8ba;
-    --on-pine: #10261d;
+    --brand: #ffacb5;
+    --on-brand: #3c111e;
     --sand: #23362e;
     --line: #798a7e;
     --focus: #96cfff;
-    --error: #ffb9af;
+    --error: #ffe4bb;
   }
 }
 html {
@@ -86,15 +86,15 @@ main h2 {
   font-size: clamp(1.65rem, 3vw, 2.4rem);
 }
 a {
-  color: var(--pine);
+  color: var(--brand);
   text-underline-offset: 0.22em;
 }
 button,
 .action {
   min-height: 44px;
   padding: 0.65rem 1.25rem;
-  background: var(--pine);
-  color: var(--on-pine);
+  background: var(--brand);
+  color: var(--on-brand);
   border-radius: var(--control);
   font-weight: 650;
   transition: filter var(--fast) var(--ease);
@@ -138,7 +138,7 @@ label:has(input[type='radio']) {
   min-height: 44px;
 }
 input {
-  accent-color: var(--pine);
+  accent-color: var(--brand);
 }
 .site-header {
   background: var(--surface);
@@ -160,7 +160,7 @@ input {
   font-size: 2.65rem;
   font-family: Instrument, serif;
   letter-spacing: -0.065em;
-  color: var(--pine);
+  color: var(--brand);
   text-transform: lowercase;
   margin-right: auto;
 }
@@ -205,7 +205,7 @@ small,
   grid-template-columns: 1fr 1.08fr;
   border-radius: var(--sheet);
   overflow: hidden;
-  background: #193e32;
+  background: #652536;
   color: #fff8eb;
   isolation: isolate;
 }
@@ -275,8 +275,8 @@ small,
 }
 .rail [aria-current='true'],
 .rail a:hover {
-  background: var(--pine);
-  color: var(--on-pine);
+  background: var(--brand);
+  color: var(--on-brand);
 }
 .stay-grid {
   display: grid;
@@ -504,7 +504,7 @@ section[id] {
 }
 [data-heart] button[aria-pressed='true'] {
   background: var(--sand);
-  color: var(--pine);
+  color: var(--brand);
 }
 @media (prefers-reduced-motion: no-preference) {
   [data-heart] button[aria-pressed='true'] {
@@ -580,4 +580,37 @@ section[id] {
   color: var(--paper);
   border-radius: var(--control);
   padding: 0.6rem 1rem;
+}
+
+[role='alert'] {
+  border: 2px solid var(--error);
+  border-inline-start-width: 6px;
+  padding: 0.8rem;
+  border-radius: 0.3rem;
+}
+[role='alert']::before {
+  content: '⚠ ';
+}
+.trip-status {
+  display: inline-flex;
+  gap: 0.35rem;
+  align-items: center;
+  background: var(--sand);
+  border-radius: 1rem;
+  padding: 0.15rem 0.65rem;
+  font-weight: 650;
+  text-transform: capitalize;
+}
+.calendar-days .night-available {
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+.calendar-days .night-booked {
+  background: var(--brand);
+  color: var(--on-brand);
+}
+.calendar-days .night-blocked,
+.calendar-days .night-past {
+  background: #dddddf;
+  color: #333;
 }

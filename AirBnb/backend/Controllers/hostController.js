@@ -103,7 +103,32 @@ exports.dashboard = async (req, res) => {
       },
     },
   ]);
+  const [todayArrivals, pendingRequests] = await Promise.all([
+    Booking.countDocuments({
+      hostId: req.user._id,
+      status: { $in: ['confirmed', 'checked-in'] },
+      $expr: {
+        $eq: [
+          { $dateToString: { format: '%Y-%m-%d', date: '$checkInDate' } },
+          {
+            $dateToString: {
+              format: '%Y-%m-%d',
+              date: '$$NOW',
+              timezone: { $ifNull: ['$snapshot.timezone', 'UTC'] },
+            },
+          },
+        ],
+      },
+    }),
+    Booking.countDocuments({
+      hostId: req.user._id,
+      status: 'requested',
+      requestExpires: { $gt: new Date() },
+    }),
+  ]);
   res.render('host/host-home-list', {
+    todayArrivals,
+    pendingRequests,
     homes,
     arrivals,
     blocks,

@@ -128,3 +128,11 @@ The local k6 catalogue scenario sent 100 requests with five virtual users. All H
 A keyboard-only walkthrough at 375 px in Chromium reached the skip link, focused location with slash, opened the filter dialog with Enter, and returned focus to its trigger with Escape. The browser journey also closes the photo viewer with Escape and confirms a reservation with Enter. Physical mobile devices and screen readers still need a walkthrough.
 
 The combined suite passed 55 tests with zero failures and zero skips. The responsive suite checked 29 screens or states at each of three widths, producing 87 full-page screenshots. The comparison checks run against stored baselines without regenerating them in CI. The journeys cover a 500 response, a 404 response, offline navigation, host approval, a repeated signed test webhook, a refund, recovery code use, and closure of a disposable account. The hosted merchant page and external map tiles are fixtures in the browser suite.
+
+### Launch-readiness verification
+
+The six previously local commits were pushed to GitHub and their GitHub Actions run passed. The Render staging Blueprint passes the published Render schema. Provisioning awaits a linked Render workspace and the rotated staging Atlas URI. Public email verification, password reset and gallery acceptance are pending.
+
+A local real-provider check passed Cloudinary gallery create, append, replace, CDN read and cleanup. Alertmanager sent one local delivery drill to the designated operator via Resend SMTP with zero delivery errors. The available provider key is send-only; mailbox receipt and public staging alerts remain unverified.
+
+The coral redesign includes filter counts, booking status labels and countdowns, distinct calendar states, a host Today panel, and profile recognition based on completed stays. Screenshot fixtures use simulated payments. The ordinary deployment uses reservation-only checkout.

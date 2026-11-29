@@ -16,6 +16,7 @@ r.get('/compare', async (req, res) => {
   });
   res.render('store/compare', { homes });
 });
+r.get('/homes/count', c.catalog);
 r.get('/locations', c.locations);
 r.get('/homes/:homeId', c.detail);
 r.post(
