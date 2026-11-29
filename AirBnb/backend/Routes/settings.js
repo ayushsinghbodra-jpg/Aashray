@@ -86,7 +86,7 @@ r.get('/settings/export', async (req, res) => {
       .Report.find({ userId: req.user._id })
       .select('message status createdAt'),
   };
-  res.type('application/json').attachment('stays-account.json');
+  res.type('application/json').attachment('aashray-account.json');
   async function write(chunk) {
     if (res.destroyed) throw Error('Download closed');
     if (!res.write(chunk))

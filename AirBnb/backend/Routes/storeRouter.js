@@ -44,12 +44,12 @@ r.get('/bookings/:bookingId/trip.ics', a, async (req, res) => {
       .replace(/[,;]/g, (c) => '\\' + c);
   res
     .type('text/calendar')
-    .attachment('stays-' + trip.id + '.ics')
+    .attachment('aashray-' + trip.id + '.ics')
     .send(
       [
         'BEGIN:VCALENDAR',
         'VERSION:2.0',
-        'PRODID:-//Stays//Trips//EN',
+        'PRODID:-//Aashray//Trips//EN',
         'BEGIN:VEVENT',
         'UID:' + trip.id + '@stays',
         'DTSTAMP:' +

@@ -76,6 +76,7 @@ async function confirm(user, input, secret) {
         { returnDocument: 'after', session }
       );
       requireThat(home, 'Listing is unavailable.', 404);
+      requireThat(!home.isDemo, 'Demo homes offer price previews only.', 403);
       requireThat(
         !home.hostId.equals(user._id),
         'Choose a different host’s listing.'

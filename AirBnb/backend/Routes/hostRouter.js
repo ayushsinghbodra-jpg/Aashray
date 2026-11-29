@@ -34,7 +34,7 @@ r.get('/calendar/:homeId/export.ics', c.owned, async (req, res) => {
   const lines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//Stays//Availability//EN',
+    'PRODID:-//Aashray//Availability//EN',
   ];
   for (const day of days.sort())
     lines.push(
@@ -48,7 +48,7 @@ r.get('/calendar/:homeId/export.ics', c.owned, async (req, res) => {
     );
   res
     .type('text/calendar')
-    .attachment('stays-availability.ics')
+    .attachment('aashray-availability.ics')
     .send([...lines, 'END:VCALENDAR', ''].join('\r\n'));
 });
 r.post('/calendar/:homeId/import', c.owned, async (req, res) => {

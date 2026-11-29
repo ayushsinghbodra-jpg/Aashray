@@ -150,7 +150,7 @@ input {
   font-family: Instrument, serif;
   letter-spacing: -0.065em;
   color: var(--brand);
-  text-transform: lowercase;
+
   margin-right: auto;
 }
 .site-footer {

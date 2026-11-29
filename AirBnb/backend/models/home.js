@@ -1,6 +1,7 @@
 const { Schema, model } = require('mongoose');
 const schema = new Schema(
   {
+    isDemo: Boolean,
     bookingMode: {
       type: String,
       enum: ['instant', 'request'],

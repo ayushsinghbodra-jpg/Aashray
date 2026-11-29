@@ -1,4 +1,4 @@
-# Stays delivery roadmap
+# Aashray delivery roadmap
 
 The reservation-only baseline is commit `90549ce`. Ownership, one occupied record per home/night, immutable receipts and retry-safe cancellation are release gates in every phase.
 
@@ -19,7 +19,7 @@ Each phase requires a migration preview, feature and failure tests, operational 
 - **Implemented+tested** — ordered, rerunnable v1-to-v2 migration; gallery upload, append, cover replacement, captions, ordering, removal, lightbox and archive cleanup. Chromium exercised the guest viewer and rejected a cross-host multipart edit. A concurrent booking and editorial change both committed; stale gallery edits conflicted. The recorded full suite passed 35 tests.
 - **Implemented+tested** — real Cloudinary uploads, CDN fetches, gallery replacement and deletion through the controller and worker in a disposable database.
 - **Implemented+tested** — Node 22 release image, local container restart and restore, guest inventory integrity, and restored gallery order and cover. The restore drill recovered 206 fixture documents.
-- **Implemented** — Resend accepted a synthetic delivery check through its real API. Resend rejected the designated inbox with HTTP 403 because the test sender is restricted to the Resend account owner. Resend accepted a delivery test to the account owner (HTTP 200). The send-only key could not read the delivery event (HTTP 401). The recipient confirmed receipt of the Stays delivery test in Gmail. Opening a signup verification link remains unverified. Sending to other recipients still requires a verified sender domain and updated MAIL_FROM.
+- **Implemented** — Resend accepted a synthetic delivery check through its real API. Resend rejected the designated inbox with HTTP 403 because the test sender is restricted to the Resend account owner. Resend accepted a delivery test to the account owner (HTTP 200). The send-only key could not read the delivery event (HTTP 401). The recipient confirmed receipt of the Aashray delivery test in Gmail. Opening a signup verification link remains unverified. Sending to other recipients still requires a verified sender domain and updated MAIL_FROM.
 - **Implemented** — release Compose, Caddy TLS, Prometheus scrape and alert rules, Alertmanager webhook configuration. Public HTTPS, external operator notification and an Atlas-managed snapshot restore still need target-specific evidence.
 - **Implemented+tested** — migrated the empty Atlas `stays` database after a clean preview. The local port-3100 service connected to Atlas, passed readiness, and served the catalogue with HTTP 200. A logical dump from Atlas restored ten collections and both migration markers into an isolated local database. The inventory verifier passed with zero bookings.
 - **Not done** — public promotion, verification of the production backup schedule and recovery objectives. The operator authorized continuing development while public launch evidence remains open.

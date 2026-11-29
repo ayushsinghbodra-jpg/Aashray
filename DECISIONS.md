@@ -33,7 +33,7 @@ For a paid amendment, retain the original booking and reserve only additional ni
 
 Keep Express, EJS and progressive enhancement so a reservation still uses the same CSRF-protected server form and transactional entry point. Instrument Serif and DM Sans are self-hosted with their bundled licenses. The catalogue hero uses Pexels exterior photograph 106399. The interface uses shared semantic colour tokens. A native modal supplies focus containment. The offline worker provides recovery instructions and never caches an account document or replays a submission.
 
-A ten-minute inventory hold starts on instant checkout or host acceptance. Razorpay's hosted link can outlive the hold. The capture transaction checks the Stays deadline and frozen INR amount, and schedules repayment of a late charge. Every retry uses its original booking reference. Promo discounts apply to the nightly subtotal after length-of-stay discounts. Gift balance applies after fees and tax. Wallet debits, nightly inventory and booking creation commit together. Releasing a booking restores its gift balance once.
+A ten-minute inventory hold starts on instant checkout or host acceptance. Razorpay's hosted link can outlive the hold. The capture transaction checks the Aashray deadline and frozen INR amount, and schedules repayment of a late charge. Every retry uses its original booking reference. Promo discounts apply to the nightly subtotal after length-of-stay discounts. Gift balance applies after fees and tax. Wallet debits, nightly inventory and booking creation commit together. Releasing a booking restores its gift balance once.
 
 Keep financial and reservation work in the MongoDB outbox. A worker leases each job, retries with backoff and records terminal failure after sixteen unsuccessful deliveries. An operator can retry the same record with an audited reason. Grafana or Redis are optional infrastructure choices; no cache is authoritative for prices or availability. A useful availability SLO needs a time window, an eligible request population and a success threshold. Test-run timings are measurements of local fixtures.
 
@@ -51,7 +51,7 @@ The brand uses deep coral (#A33148) with a lighter dark-mode accent. Errors have
 
 The filter drawer counts listings through the same MongoDB search pipeline as the results, before pagination. An aborted or failed preview leaves the search form usable. The checkout timer measures elapsed time from the server-rendered deadline. The transaction still decides whether a capture can claim the nights.
 
-“Standout host” uses Stays criteria. In the last 365 days the host needs at least ten completed stays and five published guest reviews averaging at least 4.8 across their category ratings. Hidden reviews and cancelled stays contribute nothing. An any-month flexible search spans the next 365 days. Weekly and monthly discounts retain their existing seven- and 28-night thresholds.
+“Standout host” uses Aashray criteria. In the last 365 days the host needs at least ten completed stays and five published guest reviews averaging at least 4.8 across their category ratings. Hidden reviews and cancelled stays contribute nothing. An any-month flexible search spans the next 365 days. Weekly and monthly discounts retain their existing seven- and 28-night thresholds.
 
 ### Site-wide red theme and motion
 

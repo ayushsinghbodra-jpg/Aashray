@@ -1,4 +1,4 @@
-# Stays
+# Aashray
 A server-rendered vacation rental application. Hosts publish individual homes, set capacity and block nights. Guests can search by town, dates and party size, review an INR quote, reserve a home and cancel before local check-in. Reservation-only mode arranges payment with the host. Optional Razorpay test checkout adds timed holds and provider reconciliation. Each receipt retains the agreed listing details, total and cancellation policy.
 
 ## Local start
@@ -68,3 +68,9 @@ Run the migration preview before release. With writers stopped and a verified ba
 
 
 The guest catalogue is at `/homes`. Host pricing is available from the dashboard, and authenticated guests can open `/wishlists`, `/inbox`, `/notifications`, and `/settings`. The component reference is at `/design-system`. See [ROADMAP.md](ROADMAP.md) for the demo and phase acceptance, and [DECISIONS.md](DECISIONS.md) for state, privacy and payment decisions.
+
+### Demo catalogue
+
+From `AirBnb/backend`, run `node scripts/seed-demo.js` with the intended replica-set database configured in `MONGODB_URI`. This creates six fictional host accounts and six published demo homes with generated illustrations. Re-running the seed preserves existing edits. Guests can browse, compare and preview a price. Demo homes cannot issue reservations or collect payments.
+
+The built-in image generator supplied the [six demo photos](AirBnb/frontend/public/design/demo). The prompts requested natural-light exterior photographs of a Goan yellow courtyard cottage with palms, a Jaipur sandstone courtyard house, a Munnar tea-garden cabin, a Kochi tiled-roof cottage, a Mysuru garden bungalow and a Puducherry townhouse with blue shutters.

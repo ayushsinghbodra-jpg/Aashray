@@ -253,7 +253,7 @@ function createApp(store) {
       user: req.user,
       isLoggedIn: Boolean(req.user),
       userType: req.user?.userType,
-      pageTitle: 'Stays',
+      pageTitle: 'Aashray',
       currentPage: '',
       money,
       today,
@@ -427,7 +427,7 @@ async function start() {
   await store.initialConnectionPromise;
   const app = createApp(store);
   const server = app.listen(process.env.PORT || 3000, () =>
-    console.log('Stays is ready at ' + origin.origin)
+    console.log('Aashray is ready at ' + origin.origin)
   );
   let running = null;
   const timer = setInterval(() => {

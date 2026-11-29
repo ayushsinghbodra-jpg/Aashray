@@ -1,6 +1,6 @@
 {
   "uid": "stays-reservations",
-  "title": "Stays reservations",
+  "title": "Aashray reservations",
   "schemaVersion": 39,
   "timezone": "browser",
   "refresh": "30s",

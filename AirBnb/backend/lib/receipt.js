@@ -3,13 +3,13 @@ function sendReceipt(booking, res) {
   const doc = new PDFDocument({
     size: 'A4',
     margin: 54,
-    info: { Title: 'Stays reservation receipt' },
+    info: { Title: 'Aashray reservation receipt' },
   });
-  res.type('application/pdf').attachment('stays-' + booking.id + '.pdf');
+  res.type('application/pdf').attachment('aashray-' + booking.id + '.pdf');
   doc.pipe(res);
   const s = booking.snapshot;
   const inr = (amount) => 'INR ' + (amount / 100).toFixed(2);
-  doc.fontSize(22).text('Stays reservation receipt').moveDown().fontSize(11);
+  doc.fontSize(22).text('Aashray reservation receipt').moveDown().fontSize(11);
   doc.text('Reservation ' + booking.id).text('Status: ' + booking.status);
   doc.text(s.houseName).text(s.location);
   doc

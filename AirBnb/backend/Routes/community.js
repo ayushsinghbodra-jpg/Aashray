@@ -30,7 +30,7 @@ async function send(thread, user, text, session) {
       !/(?:@|https?:|www\.|whats\s*app|(?:\d[\s().+-]*){7,})/iu.test(
         text.normalize('NFKC')
       ),
-    'Keep contact details in Stays until the reservation is confirmed.'
+    'Keep contact details in Aashray until the reservation is confirmed.'
   );
   const [message] = await Message.create(
     [{ threadId: thread._id, author: user._id, text }],

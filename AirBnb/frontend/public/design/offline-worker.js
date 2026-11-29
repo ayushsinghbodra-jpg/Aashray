@@ -13,7 +13,7 @@ self.addEventListener('fetch', (event) => {
     fetch(request).catch(
       () =>
         new Response(
-          '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Offline · Stays</title><style>:root{font:100%/1.6 system-ui;background:#ffffff;color:#332329}main{max-width:36rem;margin:12vh auto;padding:2rem;background:#fff8f7;border:1px solid #ef96a6;border-radius:1rem}h1{font:3rem Georgia,serif}a{color:#a61e3a}</style><main><h1>You are offline</h1><p>Reconnect and check My bookings before retrying a reservation or payment.</p><a href="/bookings">My bookings</a> · <a href="/homes">Browse homes</a></main></html>',
+          '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Offline · Aashray</title><style>:root{font:100%/1.6 system-ui;background:#ffffff;color:#332329}main{max-width:36rem;margin:12vh auto;padding:2rem;background:#fff8f7;border:1px solid #ef96a6;border-radius:1rem}h1{font:3rem Georgia,serif}a{color:#a61e3a}</style><main><h1>You are offline</h1><p>Reconnect and check My bookings before retrying a reservation or payment.</p><a href="/bookings">My bookings</a> · <a href="/homes">Browse homes</a></main></html>',
           {
             status: 503,
             headers: {

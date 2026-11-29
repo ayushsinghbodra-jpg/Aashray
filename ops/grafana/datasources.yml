@@ -1,6 +1,6 @@
 apiVersion: 1
 datasources:
-  - name: Stays Prometheus
+  - name: Aashray Prometheus
     uid: stays-prom
     type: prometheus
     access: proxy

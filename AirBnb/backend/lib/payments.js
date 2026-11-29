@@ -56,7 +56,7 @@ async function checkout(booking) {
         Math.max(booking.holdUntil.getTime(), Date.now() + 16 * 60000) / 1000
       ),
       notify: { sms: false, email: false },
-      description: 'Stays test reservation ' + reference,
+      description: 'Aashray test reservation ' + reference,
     });
   requireThat(
     link.reference_id === reference &&
