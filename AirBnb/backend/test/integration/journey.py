@@ -42,8 +42,14 @@ with sync_playwright() as pw:
     assert public.get_by_role("button", name="Search stays").bounding_box()["height"] >= 44
     public.keyboard.press("/")
     expect(public.locator("[name=location]")).to_be_focused()
+    heading = public.locator("main h1").first
+    assert heading.evaluate("el => getComputedStyle(el).animationName") == "title-in"
+    palette = "getComputedStyle(document.documentElement).getPropertyValue('--paper').trim()"
+    assert public.evaluate(palette) == "#91132e"
     capture(public,"search-empty")
     public.emulate_media(color_scheme="dark",reduced_motion="reduce")
+    assert public.evaluate(palette) == "#330916"
+    assert heading.evaluate("el => getComputedStyle(el).animationName") == "none"
     capture(public,"search-dark")
     axe=Path(__file__).resolve().parents[3]/"frontend/node_modules/axe-core/axe.min.js"
     public.evaluate(axe.read_text())

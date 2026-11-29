@@ -1,3 +1,8 @@
 .map-canvas { height: min(55vh, 30rem); min-height: 15rem; }
 .map-point { display: none; }
 .stay-map { margin-block: 1rem; }
+.stay-map .leaflet-container {background:var(--sand);}
+.stay-map .leaflet-tile-pane {filter:grayscale(1);mix-blend-mode:luminosity;}
+.stay-map .leaflet-tooltip,.stay-map .leaflet-popup-content-wrapper,.stay-map .leaflet-popup-tip,.stay-map .leaflet-bar a,.stay-map .leaflet-control-attribution {background:var(--depth);color:var(--ink);}
+.stay-map .leaflet-tooltip {border-color:var(--line);}
+.stay-map .leaflet-control-attribution a,.stay-map .leaflet-popup-content a {color:var(--brand);}

@@ -7,6 +7,13 @@ for (const gallery of document.querySelectorAll('[data-gallery]')) {
     index = (next + links.length) % links.length;
     const original = links[index].querySelector('img');
     const preview = dialog.querySelector('[data-preview]');
+    if (dialog.open && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      preview.getAnimations().forEach((animation) => animation.cancel());
+      preview.animate(
+        [{ opacity: 0.8, transform: 'translateX(4px)' }, { opacity: 1, transform: 'none' }],
+        { duration: 180, easing: 'ease-out' }
+      );
+    }
     preview.src = original.src;
     preview.alt = original.alt;
     dialog.querySelector('[data-label]').textContent =

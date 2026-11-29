@@ -136,3 +136,5 @@ The six previously local commits were pushed to GitHub and their GitHub Actions 
 A local real-provider check passed Cloudinary gallery create, append, replace, CDN read and cleanup. Alertmanager sent one local delivery drill to the designated operator via Resend SMTP with zero delivery errors. The available provider key is send-only; mailbox receipt and public staging alerts remain unverified.
 
 The coral redesign includes filter counts, booking status labels and countdowns, distinct calendar states, a host Today panel, and profile recognition based on completed stays. Screenshot fixtures use simulated payments. The ordinary deployment uses reservation-only checkout.
+
+The site-wide crimson theme includes a burgundy dark mode and reduced-motion support. Browser coverage includes search, guest, host, operator and offline screens at 375, 768 and 1280 pixels.

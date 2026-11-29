@@ -42,7 +42,7 @@ document.querySelectorAll('.stay-map').forEach((panel) => {
       const anchor = document.createElement('a');
       anchor.href = link.href;
       anchor.textContent = link.textContent;
-      L.circleMarker(point, { radius: 7 })
+      L.circleMarker(point, { radius: 7, color: '#670c26', fillColor: '#ef4c68', fillOpacity: 1 })
         .addTo(map)
         .bindTooltip(link.dataset.price, { permanent: true })
         .bindPopup(anchor);
