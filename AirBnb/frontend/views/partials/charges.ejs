@@ -1,3 +1,3 @@
 <% if(receipt.subtotalMinor != null){ %><dl>
 <% for(const [key,label] of [['subtotalMinor','Nightly subtotal'],['discountMinor','Long-stay discount'],['cleaningMinor','Cleaning fee'],['serviceMinor','Service fee'],['gstMinor','GST']]){ %>
-<dt><%= label %></dt><dd><%= key==='discountMinor' && receipt[key]?'−':'' %><%= money(receipt[key]) %></dd><% } %></dl><% } %>
+<dt><%= label %></dt><dd><%= key==='discountMinor' && receipt[key]?'−':'' %><%= money(receipt[key]) %></dd><% } %><% if(receipt.promoMinor){ %><dt>Promotion · <%= receipt.promoCode %></dt><dd>−<%= money(receipt.promoMinor) %></dd><% } if(receipt.creditMinor){ %><dt>Test gift balance applied</dt><dd>−<%= money(receipt.creditMinor) %></dd><% } %></dl><% } %>

@@ -16,6 +16,7 @@ COPY --from=assets /src/public/output.css /app/frontend/public/output.css
 COPY --from=assets /src/public/gallery.js /app/frontend/public/gallery.js
 COPY --from=assets /src/public/discovery.js /app/frontend/public/discovery.js
 COPY --from=assets /src/public/map.css /app/frontend/public/map.css
+COPY --from=assets /src/public/design /app/frontend/public/design
 ARG RELEASE_ID=development
 ENV RELEASE_ID=$RELEASE_ID
 ENV NODE_ENV=production

@@ -192,7 +192,7 @@ async function discovery(db, manifest = {}, apply = false) {
   }
   return { ...result, discoveryIndexes: apply ? 'applied' : 'pending' };
 }
-async function migrate(db, manifest = {}, apply = false) {
+async function payments(db, manifest = {}, apply = false) {
   const result = await discovery(db, manifest, apply);
   const versions = db.collection('schema_versions');
   if (
@@ -210,6 +210,28 @@ async function migrate(db, manifest = {}, apply = false) {
     );
   }
   return { ...result, paymentIndexes: apply ? 'applied' : 'pending' };
+}
+async function migrate(db, manifest = {}, apply = false) {
+  const result = await payments(db, manifest, apply),
+    versions = db.collection('schema_versions');
+  if (result.issues.length || (await versions.findOne({ _id: 'community-v5' })))
+    return result;
+  if (apply) {
+    for (const model of [
+      require('../Routes/wishlists').List,
+      require('../Routes/extras').Offering,
+      require('../lib/credits').Wallet,
+      require('../lib/credits').Gift,
+      ...Object.values(require('../models/community')),
+    ])
+      await model.createIndexes();
+    await versions.updateOne(
+      { _id: 'community-v5' },
+      { $set: { appliedAt: new Date() } },
+      { upsert: true }
+    );
+  }
+  return { ...result, communityIndexes: apply ? 'applied' : 'pending' };
 }
 async function main() {
   const file = process.argv.find((a) => a.startsWith('--manifest='))?.slice(11);

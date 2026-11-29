@@ -52,3 +52,11 @@ For an opt-in real Cloudinary regression, run `TEST_MONGODB_URI='mongodb://127.0
 ## Test checkout
 
 On an isolated staging deployment, set STAYS_PAYMENTS to razorpay-test and supply RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET and RAZORPAY_WEBHOOK_SECRET from the secret store. Preview and apply the migration before starting workers. Configure the merchant test dashboard to send payment_link.paid events to /webhooks/razorpay on this deployment's HTTPS origin. Verify an actual test checkout, a redelivered event, an expired checkout, and one processed test refund. Check the guest receipt, host ledger and inventory after each exercise. The reservation-only deployment needs no payment secrets.
+
+## Operator console, dashboards and load checks
+
+Set `STAYS_ADMIN_IDS` to the comma-separated MongoDB IDs of designated verified operators. At `/admin` an operator can search for a record, handle a report or retry a dead delivery after addressing the failure. Retrying preserves the outbox record ID and its external idempotency key. Review the audit log after a financial override.
+
+The monitoring Compose file includes an optional `dashboard` profile. Set `STAYS_DASHBOARD_PASSWORD_FILE` to a private file containing an administrator password when enabling it. Grafana binds to loopback port 3300 and provisions the Stays dashboard against the existing Prometheus service. It shows scrape availability, reservation requests, conflicts, server errors and delivery backlog. The operator must supply a reachable Alertmanager receiver for delivery verification.
+
+Run the read-only catalogue load scenario with five concurrent clients using `docker run --rm --network host -i grafana/k6:0.57.0 run - < ops/k6.js`. The default targets the local service on port 3000. The scenario checks both the HTML and response status and has a one-second p95 threshold. Payment and account flows have separate disposable tests.

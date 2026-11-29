@@ -14,7 +14,7 @@ groups:
         expr: stay_delivery_retrying > 0
         for: 5m
         labels: { severity: ticket }
-        annotations: { summary: "Email or image cleanup repeatedly failed" }
+        annotations: { summary: "Outbox delivery repeatedly failed; review queued and dead jobs" }
       - alert: SlowRequests
         expr: increase(stay_slow_requests_total[5m]) > 20
         for: 5m

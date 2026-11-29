@@ -4,6 +4,7 @@ const night = new Schema({
   homeId: { type: oid, required: true },
   day: { type: String, required: true },
   bookingId: oid,
+  source: String,
 });
 night.index({ homeId: 1, day: 1 }, { unique: true });
 night.index({ day: 1, homeId: 1 });
@@ -14,6 +15,7 @@ const job = new Schema(
     due: { type: Date, default: Date.now },
     attempts: { type: Number, default: 0 },
     lease: String,
+    deadAt: Date,
   },
   { timestamps: true }
 );

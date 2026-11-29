@@ -542,6 +542,9 @@ test('recover lost payment-link creation and reconcile a charge with no webhook'
     process.env.RAZORPAY_KEY_SECRET = 'fixture';
     const args = input(users[1], '2094-06-01', '2094-06-03');
     const b = await confirm(users[1], args, secret);
+    assert.ok(
+      b.holdUntil - Date.now() <= 600000 && b.holdUntil - Date.now() > 590000
+    );
     let link,
       paid = false,
       posts = 0;
@@ -593,5 +596,156 @@ test('recover lost payment-link creation and reconcile a charge with no webhook'
       if (old[i] === undefined) delete process.env[key];
       else process.env[key] = old[i];
     });
+  }
+});
+test('request acceptance and expiry serialize, foreign hosts cannot decide, and reviews remain blind', async () => {
+  const { decideRequest } = require('../../lib/reservations'),
+    reviews = require('../../lib/reviews');
+  home.bookingMode = 'request';
+  await home.save();
+  const args = input(users[1], '2097-01-01', '2097-01-03');
+  const b = await confirm(users[1], args, secret);
+  assert.equal(b.status, 'requested');
+  await assert.rejects(
+    () => decideRequest(b.id, users[2]._id, 'accept'),
+    (e) => e.status === 404
+  );
+  await assert.rejects(
+    () => reviews.submit(b.id, users[1], { text: 'Early' }),
+    (e) => e.status === 404
+  );
+  const [accepted] = await Promise.all([
+    decideRequest(b.id, users[0]._id, 'accept'),
+    decideRequest(b.id, null, 'expire', new Date()),
+  ]);
+  assert.equal(accepted.status, 'confirmed');
+  const other = await confirm(
+    users[1],
+    input(users[1], '2097-02-01', '2097-02-02'),
+    secret
+  );
+  await Promise.all([
+    decideRequest(other.id, null, 'expire', other.requestExpires),
+    decideRequest(other.id, users[0]._id, 'accept', other.requestExpires),
+  ]);
+  assert.equal((await Booking.findById(other.id)).status, 'expired');
+  assert.equal(await Night.countDocuments({ bookingId: other._id }), 0);
+  const { hostTransition } = require('../../lib/stay-lifecycle');
+  await hostTransition(
+    users[0]._id,
+    b.id,
+    'checked-in',
+    new Date('2097-01-01')
+  );
+  const now = new Date('2097-01-03');
+  await hostTransition(users[0]._id, b.id, 'completed', now);
+  await reviews.submit(
+    b.id,
+    users[1],
+    {
+      text: 'Quiet house',
+      cleanliness: 5,
+      accuracy: 5,
+      value: 4,
+      communication: 4,
+    },
+    now
+  );
+  assert.ok(!(await Booking.findById(b.id)).reviewsVisible);
+  await reviews.submit(b.id, users[0], { text: 'Great guest' }, now);
+  await reviews.publish(b.id, now);
+  assert.equal((await Home.findById(home.id)).reviewAverage, 4.5);
+  assert.equal((await Home.findById(home.id)).reviewCount, 1);
+});
+
+test('claim retries and simultaneous credit-funded stays cannot spend the same gift twice', async () => {
+  const {
+    Gift,
+    Wallet,
+    claim,
+    digest,
+    tripQuote,
+  } = require('../../lib/credits');
+  const code = 'a'.repeat(40),
+    guest = users[1];
+  await Gift.create({ _id: digest(code), amount: 30000, recipient: guest._id });
+  const claims = await Promise.allSettled([
+    claim(guest._id, code),
+    claim(guest._id, code),
+  ]);
+  assert.equal(claims.filter((r) => r.status === 'fulfilled').length, 1);
+  const listing = await Home.create({
+    hostId: users[0]._id,
+    houseName: 'Gift home',
+    location: 'Goa',
+    currency: 'INR',
+    capacity: 2,
+    nightlyMinor: 20000,
+    promoCode: 'STAY25',
+    promoPercent: 25,
+    timezone: 'UTC',
+    status: 'published',
+  });
+  async function args(start, end) {
+    const data = {
+      homeId: listing.id,
+      numberOfGuests: '1',
+      checkInDate: start,
+      checkOutDate: end,
+      promoCode: 'STAY25',
+      useCredit: '1',
+      requestKey: randomUUID(),
+    };
+    const result = await tripQuote(listing, data, guest);
+    data.signature = signature(listing, guest, data, result, secret);
+    return data;
+  }
+  const values = await Promise.all([
+    args('2098-01-01', '2098-01-03'),
+    args('2098-02-01', '2098-02-03'),
+  ]);
+  const outcomes = await Promise.allSettled(
+    values.map((data) => confirm(guest, data, secret))
+  );
+  const i = outcomes.findIndex((r) => r.status === 'fulfilled');
+  assert.notEqual(i, -1);
+  assert.equal(outcomes[1 - i].status, 'rejected');
+  const booked = outcomes[i].value;
+  assert.equal(booked.snapshot.totalMinor, 0);
+  assert.equal(booked.snapshot.promoMinor, 10000);
+  assert.equal((await confirm(guest, values[i], secret)).id, booked.id);
+  await Promise.all([cancel(guest, booked.id), cancel(guest, booked.id)]);
+  assert.equal((await Wallet.findById(guest._id)).balance, 30000);
+});
+test('failed delivery enters the dead-letter queue and an audited retry retains its idempotency key', async () => {
+  const entry = await Job.create({
+    kind: 'email',
+    payload: { to: 'fixture@example.test', subject: 'Test', text: 'Fixture' },
+    attempts: 15,
+    due: new Date(0),
+  });
+  const original = global.fetch;
+  try {
+    global.fetch = async () => ({ ok: false });
+    await require('../../lib/jobs').tick();
+    assert.ok((await Job.findById(entry._id)).deadAt);
+    await require('../../scripts/operator').operate(
+      users[0]._id,
+      'retry-job',
+      entry.id,
+      'Fixture provider recovered'
+    );
+    const recovered = await Job.findById(entry._id);
+    assert.equal(recovered.attempts, 0);
+    assert.equal(recovered.deadAt, undefined);
+    await Job.updateOne({ _id: entry._id }, { $set: { due: new Date(0) } });
+    global.fetch = async (url, request) => {
+      assert.equal(request.headers['Idempotency-Key'], entry.id);
+      return { ok: true };
+    };
+    await require('../../lib/jobs').tick();
+    assert.equal(await Job.findById(entry._id), null);
+  } finally {
+    global.fetch = original;
   }
 });

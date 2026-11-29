@@ -1,0 +1,6 @@
+<%- include('../partials/start',{pageTitle:list.name}) %><h1><%= list.name %></h1>
+<% if(!shared){ %><form action="/wishlists/<%= list.id %>/share" method="post"><%- include('../partials/csrf') %>
+<% if(shareUrl){ %><label>Read-only sharing link<input readonly value="<%= shareUrl %>"></label><button>Turn off sharing</button><% }else{ %><button name="share" value="on">Create sharing link</button><% } %></form><% } %>
+<% if(!homes.length){ %><section class="panel empty"><h2>No homes on this page</h2><a href="/homes">Browse homes</a></section><% } %>
+<div class="stay-grid"><% for(const home of homes){ %><article><%- include('../partials/listing',{home}) %><% if(!shared){ %><form method="post" action="/wishlists/<%= list.id %>/homes"><%- include('../partials/csrf') %><input type="hidden" name="homeId" value="<%= home.id %>"><button name="remove" value="1">Remove</button></form><% } %></article><% } %></div>
+<%- include('../partials/pages',{more}) %><%- include('../partials/end') %>

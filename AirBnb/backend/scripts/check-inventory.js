@@ -9,15 +9,19 @@ async function inspect() {
     errors = 0;
   for await (const b of Booking.find({}).cursor()) {
     bookings++;
-    let expected = ['pending', 'confirmed', 'checked-in', 'completed'].includes(
-      b.status === 'disputed' ? b.dispute.previousStatus : b.status
-    )
+    let expected = [
+      'requested',
+      'pending',
+      'confirmed',
+      'checked-in',
+      'completed',
+    ].includes(b.status === 'disputed' ? b.dispute.previousStatus : b.status)
       ? nights(
           b.checkInDate.toISOString().slice(0, 10),
           b.checkOutDate.toISOString().slice(0, 10)
         )
       : [];
-    if (b.status === 'pending' && b.replaces) {
+    if (['requested', 'pending'].includes(b.status) && b.replaces) {
       const parent = await Booking.findOne({
         _id: b.replaces,
         amendmentId: b._id,

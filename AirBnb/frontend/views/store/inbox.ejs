@@ -1,0 +1,2 @@
+<%- include('../partials/start',{pageTitle:'Inbox'}) %><h1>Inbox</h1>
+<% if(!rows.length){ %><div class="panel empty"><h2>No conversations here yet</h2><a href="/homes">Find a home</a></div><% } for(const {thread,unread} of rows){ %><article><a href="/inbox/<%= thread.id %>"><%= thread.title %></a> <%= unread?unread+' unread':'' %></article><% } %><%- include('../partials/pages',{more}) %><%- include('../partials/end') %>

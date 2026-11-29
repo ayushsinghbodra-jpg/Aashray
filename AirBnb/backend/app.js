@@ -41,6 +41,8 @@ function localBrowserOrigin(origin, req, configured) {
 function createApp(store) {
   const app = express(),
     frontend = path.join(__dirname, '../frontend');
+  app.locals.locale = 'en';
+  app.locals.t = (label) => label;
   app.locals.discovery = require('./lib/discovery');
   const production = process.env.NODE_ENV === 'production';
   app.disable('x-powered-by');
@@ -56,7 +58,10 @@ function createApp(store) {
       'Referrer-Policy': 'strict-origin',
       'X-Frame-Options': 'DENY',
       'Content-Security-Policy':
-        "default-src 'self'; img-src 'self' https://tile.openstreetmap.org https://res.cloudinary.com; style-src 'self'; script-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'" + (require('./lib/payments').enabled() ? ' https://rzp.io https://rzp.io.in https://rzp.in https://pages.razorpay.com' : ''),
+        "default-src 'self'; img-src 'self' https://tile.openstreetmap.org https://res.cloudinary.com; style-src 'self'; script-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'" +
+        (require('./lib/payments').enabled()
+          ? ' https://rzp.io https://rzp.io.in https://rzp.in https://pages.razorpay.com'
+          : ''),
     });
     if (production) res.set('Strict-Transport-Security', 'max-age=31536000');
     const start = Date.now();
@@ -77,14 +82,28 @@ function createApp(store) {
     });
     next();
   });
-  app.post('/webhooks/razorpay',express.raw({type:'application/json',limit:'128kb'}),async(req,res)=>{
-    const payments=require('./lib/payments');
-    const event=payments.verifiedBody(req.body,req.get('x-razorpay-signature'));
-    if(event.event==='payment_link.paid') await payments.capturePayment(event.payload?.payment_link?.entity,event.payload?.payment?.entity);
-    else if(event.event?.startsWith('payment.dispute.')) await payments.dispute(event);
-    res.sendStatus(200);
-  });
-  app.get('/health/version',(req,res)=>res.json({release:process.env.RELEASE_ID || 'development'}));
+  app.post(
+    '/webhooks/razorpay',
+    express.raw({ type: 'application/json', limit: '128kb' }),
+    async (req, res) => {
+      const payments = require('./lib/payments');
+      const event = payments.verifiedBody(
+        req.body,
+        req.get('x-razorpay-signature')
+      );
+      if (event.event === 'payment_link.paid')
+        await payments.capturePayment(
+          event.payload?.payment_link?.entity,
+          event.payload?.payment?.entity
+        );
+      else if (event.event?.startsWith('payment.dispute.'))
+        await payments.dispute(event);
+      res.sendStatus(200);
+    }
+  );
+  app.get('/health/version', (req, res) =>
+    res.json({ release: process.env.RELEASE_ID || 'development' })
+  );
   app.get('/health/live', (req, res) => res.sendStatus(200));
   app.get('/health/ready', async (req, res) => {
     try {
@@ -100,24 +119,93 @@ function createApp(store) {
       !equal(req.get('authorization'), 'Bearer ' + process.env.METRICS_TOKEN)
     )
       return res.sendStatus(403);
-    const [pending, retrying] = await Promise.all([
-      Job.countDocuments(),
+    const [pending, retrying, dead] = await Promise.all([
+      Job.countDocuments({ deadAt: null }),
       Job.countDocuments({ attempts: { $gte: 3 } }),
+      Job.countDocuments({ deadAt: { $type: 'date' } }),
     ]);
     res.type('text/plain').send(
       [...counts]
         .map(([k, v]) => 'stay_' + k + '_total ' + v)
         .concat(
           'stay_delivery_pending ' + pending,
-          'stay_delivery_retrying ' + retrying
+          'stay_delivery_retrying ' + retrying,
+          'stay_delivery_dead ' + dead
         )
         .join('\n') + '\n'
     );
   });
+  app.get('/robots.txt', (req, res) => {
+    const origin = new URL(process.env.PUBLIC_ORIGIN).origin;
+    res
+      .type('text')
+      .send(
+        'User-agent: *\nDisallow: /admin\nDisallow: /settings\nDisallow: /bookings\nDisallow: /inbox\nDisallow: /shared/\nSitemap: ' +
+          origin +
+          '/sitemap.xml\n'
+      );
+  });
+  app.get('/sitemap.xml', async (req, res) => {
+    const Home = require('./models/home'),
+      origin = new URL(process.env.PUBLIC_ORIGIN).origin;
+    const size = 1000,
+      ns = 'http://www.sitemaps.org/schemas/sitemap/0.9';
+    if (req.query.page === undefined) {
+      const count = await Home.countDocuments({ status: 'published' }),
+        pages = Math.max(1, Math.ceil(count / size));
+      const links = Array.from(
+        { length: pages },
+        (_, i) =>
+          '<sitemap><loc>' +
+          origin +
+          '/sitemap.xml?page=' +
+          (i + 1) +
+          '</loc></sitemap>'
+      ).join('');
+      return res
+        .type('application/xml')
+        .send('<sitemapindex xmlns="' + ns + '">' + links + '</sitemapindex>');
+    }
+    const page = require('./lib/domain').integer(req.query.page, 1, 50000);
+    const homes = await Home.find({ status: 'published' })
+      .sort({ _id: 1 })
+      .skip((page - 1) * size)
+      .limit(size)
+      .select('_id')
+      .lean();
+    const paths = [
+      ...(page === 1 ? ['/homes', '/explore', '/protection'] : []),
+      ...homes.map((home) => '/homes/' + home._id),
+    ];
+    res
+      .type('application/xml')
+      .send(
+        '<urlset xmlns="' +
+          ns +
+          '">' +
+          paths
+            .map((path) => '<url><loc>' + origin + path + '</loc></url>')
+            .join('') +
+          '</urlset>'
+      );
+  });
   app.use('/leaflet', express.static(path.dirname(require.resolve('leaflet'))));
-  app.get('/discovery.js', (req,res) => res.sendFile(path.join(frontend,'public/discovery.js')));
-  app.get('/map.css', (req,res) => res.sendFile(path.join(frontend,'public/map.css')));
-  app.get('/gallery.js',(req,res)=>res.sendFile(path.join(frontend,'public/gallery.js')));
+  app.get('/design-system', (req, res) =>
+    res.render('components', { user: null, csrf: '' })
+  );
+  app.get('/offline-worker.js', (req, res) =>
+    res.sendFile(path.join(frontend, 'public/design/offline-worker.js'))
+  );
+  app.use('/design', express.static(path.join(frontend, 'public/design')));
+  app.get('/discovery.js', (req, res) =>
+    res.sendFile(path.join(frontend, 'public/discovery.js'))
+  );
+  app.get('/map.css', (req, res) =>
+    res.sendFile(path.join(frontend, 'public/map.css'))
+  );
+  app.get('/gallery.js', (req, res) =>
+    res.sendFile(path.join(frontend, 'public/gallery.js'))
+  );
   app.get('/output.css', (req, res) =>
     res.sendFile(path.join(frontend, 'public/output.css'))
   );
@@ -155,7 +243,13 @@ function createApp(store) {
       );
       req.user = null;
     }
+    const { supported, translate } = require('./lib/locale');
+    if (req.method === 'GET' && supported.includes(req.query.lang))
+      req.session.language = req.query.lang;
+    const locale = req.session.language || 'en';
     Object.assign(res.locals, {
+      locale,
+      t: (label) => translate(locale, label),
       user: req.user,
       isLoggedIn: Boolean(req.user),
       userType: req.user?.userType,
@@ -191,6 +285,11 @@ function createApp(store) {
       return next();
     csrf(req, res, next);
   });
+  app.use('/', require('./Routes/extras').r);
+  app.use('/admin', require('./Routes/admin'));
+  app.use('/', require('./Routes/settings'));
+  app.use('/', require('./Routes/community'));
+  app.use('/', require('./Routes/wishlists').router);
   app.use('/', require('./Routes/storeRouter'));
   app.use('/auth', require('./Routes/authRouter'));
   app.use('/host', require('./Routes/hostRouter'));
@@ -287,8 +386,12 @@ async function start() {
     (process.env.NODE_ENV === 'production' && origin.protocol !== 'https:')
   )
     throw Error('Invalid PUBLIC_ORIGIN');
-  if(require('./lib/payments').enabled()) {
-    if(!/^rzp_test_/.test(process.env.RAZORPAY_KEY_ID || '') || !process.env.RAZORPAY_KEY_SECRET || !process.env.RAZORPAY_WEBHOOK_SECRET)
+  if (require('./lib/payments').enabled()) {
+    if (
+      !/^rzp_test_/.test(process.env.RAZORPAY_KEY_ID || '') ||
+      !process.env.RAZORPAY_KEY_SECRET ||
+      !process.env.RAZORPAY_WEBHOOK_SECRET
+    )
       throw Error('Missing configuration: Razorpay test credentials');
   }
   await mongoose.connect(process.env.MONGODB_URI, {
@@ -299,10 +402,23 @@ async function start() {
   const hello = await db.admin().command({ hello: 1 });
   if (!hello.setName && hello.msg !== 'isdbgrid')
     throw Error('MongoDB transactions require a replica set');
-  if (!(await db.collection('schema_versions').findOne({ _id: require('./scripts/migrate').galleryVersion })))
+  if (
+    !(await db
+      .collection('schema_versions')
+      .findOne({ _id: require('./scripts/migrate').galleryVersion }))
+  )
     throw Error('Run the inventory migration before starting');
-  if(require('./lib/payments').enabled() && !(await db.collection('schema_versions').findOne({_id:'booking-payments-v4'})))
+  if (
+    require('./lib/payments').enabled() &&
+    !(await db
+      .collection('schema_versions')
+      .findOne({ _id: 'booking-payments-v4' }))
+  )
     throw Error('Run the payment migration before enabling checkout');
+  if (
+    !(await db.collection('schema_versions').findOne({ _id: 'community-v5' }))
+  )
+    throw Error('Apply the community index migration before starting');
   const store = new MongoStore({
     uri: process.env.MONGODB_URI,
     collection: 'sessions',

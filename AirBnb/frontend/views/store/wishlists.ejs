@@ -1,0 +1,5 @@
+<%- include('../partials/start',{pageTitle:'Wishlists'}) %><h1>Wishlists</h1>
+<p><a href="/favourites">All favourites</a></p>
+<form action="/wishlists" method="post" class="panel"><%- include('../partials/csrf') %><label>New list name<input name="name" required maxlength="80"></label><button>Create wishlist</button></form>
+<% if(!lists.length){ %><p>No named wishlists on this page.</p><% } %><div class="stay-grid"><% for(const list of lists){ %><article><h2><a href="/wishlists/<%= list.id %>"><%= list.name %></a></h2></article><% } %></div>
+<%- include('../partials/pages',{more}) %><%- include('../partials/end') %>

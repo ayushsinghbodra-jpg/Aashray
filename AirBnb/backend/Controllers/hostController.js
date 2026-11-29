@@ -26,6 +26,7 @@ exports.dashboard = async (req, res) => {
       hostId: req.user._id,
       $or: [
         { status: 'checked-in' },
+        { status: 'requested' },
         {
           status: 'confirmed',
           checkOutDate: { $gte: new Date(Date.now() - 86400000) },
@@ -58,7 +59,57 @@ exports.dashboard = async (req, res) => {
       { $limit: 20 },
     ]),
   ]);
-  res.render('host/host-home-list', { homes, arrivals, blocks, page });
+  const start = today('Asia/Kolkata'),
+    end = require('../lib/calendar').addDays(start, 30);
+  const stats = await Home.aggregate([
+    { $match: { hostId: req.user._id, status: 'published' } },
+    {
+      $lookup: {
+        from: 'nights',
+        localField: '_id',
+        foreignField: 'homeId',
+        pipeline: [
+          {
+            $match: {
+              day: { $gte: start, $lt: end },
+              bookingId: { $type: 'objectId' },
+            },
+          },
+          {
+            $lookup: {
+              from: 'bookings',
+              localField: 'bookingId',
+              foreignField: '_id',
+              as: 'stay',
+            },
+          },
+          {
+            $match: {
+              'stay.status': { $in: ['confirmed', 'checked-in', 'completed'] },
+            },
+          },
+          { $count: 'count' },
+        ],
+        as: 'occupied',
+      },
+    },
+    {
+      $group: {
+        _id: null,
+        homes: { $sum: 1 },
+        occupied: {
+          $sum: { $ifNull: [{ $arrayElemAt: ['$occupied.count', 0] }, 0] },
+        },
+      },
+    },
+  ]);
+  res.render('host/host-home-list', {
+    homes,
+    arrivals,
+    blocks,
+    page,
+    stats: stats[0],
+  });
 };
 exports.save = async (req, res) => {
   const b = req.body;
@@ -139,6 +190,12 @@ exports.save = async (req, res) => {
     ? { url: plan.photos[0].url, public_id: plan.photos[0].public_id }
     : null;
   await mongoose.connection.transaction(async (session) => {
+    const active = await require('../models/user').updateOne(
+      { _id: req.user._id, disabledAt: null },
+      { $inc: { activityRevision: 1 } },
+      { session }
+    );
+    requireThat(active.matchedCount, 'Account unavailable.', 403);
     if (req.home) {
       const previous = await Home.findOneAndUpdate(
         {
@@ -151,6 +208,36 @@ exports.save = async (req, res) => {
         { session }
       );
       requireThat(previous, 'Listing changed. Reload before editing.', 409);
+      if (
+        data.status === 'published' &&
+        data.nightlyMinor < previous.nightlyMinor
+      ) {
+        const { PriceWatch, Notice } = require('../models/community');
+        const watches = await PriceWatch.find({
+          homeId: previous._id,
+          threshold: { $gt: data.nightlyMinor },
+        }).session(session);
+        if (watches.length) {
+          await Notice.insertMany(
+            watches.map((w) => ({
+              userId: w.userId,
+              text:
+                'Price drop at ' +
+                data.houseName +
+                ' · ' +
+                require('../lib/domain').money(data.nightlyMinor) +
+                ' per night',
+              path: '/homes/' + previous.id,
+            })),
+            { session, ordered: true }
+          );
+          await PriceWatch.updateMany(
+            { _id: { $in: watches.map((w) => w._id) } },
+            { $set: { threshold: data.nightlyMinor } },
+            { session }
+          );
+        }
+      }
       const retained = new Set(data.photos.map((p) => p.public_id));
       await queueCleanup(
         currentPhotos(previous).filter((p) => !retained.has(p.public_id)),
@@ -262,7 +349,12 @@ exports.block = async (req, res) => {
     requireThat(home, 'Listing is unavailable.', 409);
     if (req.body.action === 'release')
       await Night.deleteMany(
-        { homeId: home._id, day: { $in: days }, bookingId: null },
+        {
+          homeId: home._id,
+          day: { $in: days },
+          bookingId: null,
+          source: { $ne: 'ical' },
+        },
         { session }
       );
     else

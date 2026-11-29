@@ -14,11 +14,27 @@ services:
       - ./alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
       - alertmanager-data:/alertmanager
     secrets: [alert_webhook]
+  grafana:
+    image: grafana/grafana@sha256:81556409ba48b2b922e0adb69a2511337d8ba7578f11962eefa6149a2d815101
+    profiles: [dashboard]
+    ports: ["127.0.0.1:3300:3000"]
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD__FILE: /run/secrets/dashboard_password
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    secrets: [dashboard_password]
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./grafana/datasources.yml:/etc/grafana/provisioning/datasources/stays.yml:ro
+      - ./grafana/provider.yml:/etc/grafana/provisioning/dashboards/stays.yml:ro
+      - ./grafana/dashboard.json:/var/lib/grafana/dashboards/stays.json:ro
 secrets:
+  dashboard_password:
+    file: ${STAYS_DASHBOARD_PASSWORD_FILE:-./private-dashboard-password}
   metrics_token:
     file: ${STAYS_METRICS_TOKEN_FILE:?Point to a private file containing the app metrics token}
   alert_webhook:
     file: ${STAYS_ALERT_WEBHOOK_FILE:?Point to a private file containing the Alertmanager-compatible receiver URL}
 volumes:
+  grafana-data: {}
   prometheus-data: {}
   alertmanager-data: {}

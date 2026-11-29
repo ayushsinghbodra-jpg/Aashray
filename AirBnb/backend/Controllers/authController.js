@@ -101,12 +101,17 @@ exports.postSignUp = async (req, res) => {
 const dummy = bcrypt.hashSync(randomBytes(24).toString('hex'), 12);
 exports.postLogin = async (req, res) => {
   const email = emailOf(req.body.email);
-  const user = await User.findOne({ email }).select('+password');
+  const user = await User.findOne({ email }).select('+password +otpSecret');
   const matches = await bcrypt.compare(
     typeof req.body.password === 'string' ? req.body.password : '',
     user?.password || dummy
   );
-  if (!matches || !user || user.disabledAt)
+  if (
+    !matches ||
+    !user ||
+    user.disabledAt ||
+    !(await require('../lib/two-factor').consume(user, req.body.code))
+  )
     return res.status(422).render('auth/login', {
       errors: ['Invalid email or password.'],
       oldInput: { email },

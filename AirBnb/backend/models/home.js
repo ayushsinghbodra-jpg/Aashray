@@ -1,12 +1,28 @@
 const { Schema, model } = require('mongoose');
 const schema = new Schema(
   {
+    bookingMode: {
+      type: String,
+      enum: ['instant', 'request'],
+      default: 'instant',
+    },
     hostId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
     houseName: { type: String, required: true, maxlength: 120 },
     location: { type: String, required: true, maxlength: 160 },
+    reviewAverage: Number,
+    reviewCount: Number,
+    reviewSum: Number,
+    arrivalMessage: String,
+    cohosts: [Schema.Types.ObjectId],
+    seasonHint: String,
+    nearby: [String],
     description: { type: String, maxlength: 3000 },
     cleaningMinor: Number,
     serviceMinor: Number,
+    weekendMinor: Number,
+    rateRules: [{ start: String, end: String, nightlyMinor: Number }],
+    promoCode: String,
+    promoPercent: Number,
     weeklyDiscount: Number,
     monthlyDiscount: Number,
     minStay: Number,

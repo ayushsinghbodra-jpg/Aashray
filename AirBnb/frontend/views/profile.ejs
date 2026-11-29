@@ -1,0 +1,1 @@
+<%- include('partials/start',{pageTitle:profile.firstName}) %><h1><%= profile.firstName %></h1><% if(profile.verifiedAt){ %><span class="chip">Email verified</span><% } %><% if(profile.about){ %><p><%= profile.about %></p><% } if(profile.languages){ %><p>Languages · <%= profile.languages %></p><% } %><%- include('partials/end') %>

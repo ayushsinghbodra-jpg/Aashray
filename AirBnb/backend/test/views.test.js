@@ -19,6 +19,8 @@ const user = { email: 'test@example.test', userType: 'guest' };
 const base = {
   discovery: require('../lib/discovery'),
   pageTitle: 'Stays',
+  locale: 'en',
+  t: (label) => label,
   currentPage: '',
   money,
   today,

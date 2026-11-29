@@ -3,6 +3,10 @@ const { Job } = require('../models/operations');
 const cloud = require('../config/cloudinary');
 async function deliver(job) {
   const p = job.payload;
+  if (job.kind === 'reveal-review')
+    return require('./reviews').publish(p.bookingId);
+  if (job.kind === 'expire-request')
+    return require('./reservations').decideRequest(p.bookingId, null, 'expire');
   if (job.kind === 'expire-hold')
     return require('./payments').expireOne(p.bookingId);
   if (job.kind === 'reconcile-payment')
@@ -36,9 +40,10 @@ async function deliver(job) {
   if (!response.ok) throw Error('Mail provider rejected delivery');
 }
 async function tick() {
+  await require('./reminders').deliverOne();
   const lease = randomUUID();
   const job = await Job.findOneAndUpdate(
-    { due: { $lte: new Date() } },
+    { due: { $lte: new Date() }, deadAt: null },
     {
       $set: { lease, due: new Date(Date.now() + 300000) },
       $inc: { attempts: 1 },
@@ -57,6 +62,7 @@ async function tick() {
       { _id: job._id, lease },
       {
         $set: {
+          ...(job.attempts >= 16 ? { deadAt: new Date() } : {}),
           due: new Date(
             Date.now() +
               Math.min(3600000, 1000 * 2 ** Math.min(job.attempts, 12))

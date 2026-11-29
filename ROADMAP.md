@@ -7,10 +7,10 @@ The reservation-only baseline is commit `90549ce`. Ownership, one occupied recor
 | P1 | Ordered migration, galleries, real provider verification, Atlas, HTTPS, backups and alert delivery | In progress |
 | P2 | Discovery, geo search, listing detail and itemized quotes | Implemented locally; review data and production acceptance pending |
 | P3 | Payment holds, state transitions, refunds, amendments and payout ledger | Implemented and tested locally; provider acceptance pending |
-| P4 | Requests, reviews, messaging and notifications | Not done |
-| P5 | Host calendar pricing, analytics, iCal and delegated capabilities | Not done |
-| P6 | Identity, trust operations, web admin and privacy workflows | Not done |
-| P7 | SLOs, queues, delivery automation, performance, accessibility and languages | Not done |
+| P4 | Requests, reviews, messaging and notifications | Tested locally for booking requests, blind reviews and member-only conversations. Real-time delivery uses short SSE responses. |
+| P5 | Host calendar pricing, analytics, iCal and delegated capabilities | Tested for pricing precedence, calendar parsing, host workflow and read-only co-host delegation. Import is manual. |
+| P6 | Identity, trust operations, web admin and privacy workflows | Operator console, TOTP, export and account closure implemented. Identity verification stubbed. |
+| P7 | SLOs, queues, delivery automation, performance, accessibility and languages | Local restore, load, responsive journeys and axe checks run. Public deployment, delivered alerts and full localization pending. |
 
 Each phase requires a migration preview, feature and failure tests, operational documentation, a verification summary and explicit approval for the next phase.
 
@@ -44,7 +44,7 @@ Interview questions for P2:
 
 ### P3 payments and the reservation lifecycle
 
-The default checkout still confirms a reservation without a payment provider. The optional Razorpay test path sets a 30-minute hold, redirects the guest to a hosted payment link, verifies a raw-body webhook and reconciles the provider reference through scheduled jobs. The worker refunds a captured payment that arrives after expiry. Payouts are simulated ledger entries after a paid stay completes.
+The default checkout still confirms a reservation without a payment provider. The optional Razorpay test path sets a 10-minute inventory hold, redirects the guest to a hosted payment link, verifies a raw-body webhook and reconciles the provider reference through scheduled jobs. The worker refunds a captured payment that arrives after expiry. Payouts are simulated ledger entries after a paid stay completes.
 
 - **Implemented+tested locally** — overlapping holds, unique winner, concurrent checkout replay, duplicate captures, expiry against capture, retries after lost refund responses, refund deduplication, paid and reservation-only amendments, owner-only host transitions, immutable original receipts, authenticated PDF receipt and simulated payout.
 - **Implemented** — configurable full-refund deadlines (flexible, moderate, strict), signed provider notification route and hosted test link creation. Provider acceptance requires an isolated public HTTPS endpoint, a test merchant key and webhook secret. Commercial tax invoice issuance, real bank transfers and live charges are outside this test rollout.
@@ -61,3 +61,70 @@ Interview questions for P3:
 P2 was migrated and served on the local Atlas-backed deployment. The P2 suite passed 41 tests. Its Docker smoke run restored 207 documents and measured p95 20.6 ms over 100 local catalogue requests. The real test inbox recipient confirmed delivery; the corresponding Atlas account verification timestamp was absent on inspection.
 
 The P3 suite passed 46 tests, including the Chromium journey, provider-response loss, duplicate notifications, hold expiry, disputed payouts, and paid amendments. The Docker recovery fixture includes a late payment with its durable pending refund job. No real Razorpay test merchant credentials were available.
+
+
+## Guest and host release acceptance
+
+| Area | Status | What the demo exercises |
+|---|---|---|
+| Design system and discovery | Tested | Pine/ivory tokens, dark and reduced-motion preferences, self-hosted typography, location and flexible dates, category rail, map pins, pricing histogram, gallery, compare up to three listings and real dated totals. The lowest-total badge compares results on the current page. |
+| Guest checkout and trips | Tested with a merchant fixture | Host acceptance moves a request into checkout. The hosted link redirects, a signed capture confirms the reservation, a duplicate is harmless, cancellation queues the refund, and settlement updates the guest trip. Calendar and PDF downloads require booking ownership. |
+| Host operations | Tested on Chromium and MongoDB | Publish, caption/reorder photos, guided editing, local draft, blocks, pricing and co-host access. Earnings are a simulated payout ledger. Calendar import accepts expanded all-day events supplied by the host. |
+| Community and integrity | Tested locally | Member-only messages, saved reply, named and revocable shared wishlists, review eligibility and blind reveal, reminders and price watches. Published categories contribute to the listing rating once. |
+| Accounts and operations | Implemented | Public profile, preferences, account export and closure, TOTP with recovery codes, report lookup, audited suspension/refund operations, and retry of failed jobs. Access requires a verified account on the operator allowlist. |
+| Extras | Mixed | An experience or service is a host-published advertisement. Gifts and payouts use test ledgers. Hindi and Telugu cover navigation and core search labels. Season tips are host-authored. |
+| Release | Local evidence | Chromium at 375, 768 and 1280 px. CI records screenshots, checks a coarse colour-layout baseline and runs axe on captured pages. Lighthouse measures the local public catalogue. |
+
+### Demo
+
+1. Visit `/homes` while signed out. Press slash to focus location, choose a town and dates, open filters, and inspect the map. Open a listing to see its trip total.
+2. With a verified guest account, create a named wishlist, add a home, open its sharing link in a private window, then revoke access. Ask the host a question and read the reply in Inbox.
+3. With a verified host, open the listing wizard, reorder two photos, publish and block dates. Open Pricing calendar to set a weekend rate. A co-host can see arrivals at `/team`.
+4. Book in reservation-only mode, open the receipt and calendar download, and cancel. The automated merchant journey also requests host approval, pays, receives duplicate signed events and settles a refund.
+5. In Settings, export the account data, set up an authenticator and keep its recovery codes privately. Use a disposable fixture account to demonstrate closure. At `/admin`, a verified operator can inspect reports and audit history.
+
+### Outstanding acceptance
+
+Public HTTPS deployment and an external alert acknowledgement need a deployment target and receiver. Actual Razorpay test settlement needs a configured merchant and merchant webhook. Verify device keyboards and assistive technologies on real devices. Full-application translation, provider-backed identity verification, recurring remote iCal synchronization, and review of commercial GST invoices are open. The application currently issues reservation receipts. See the decisions log for scope and evidence limits.
+
+### Interview questions for P4
+
+1. What can the guest see after submitting a review before the host responds?
+2. What makes two attempts to reveal a review count its rating only once?
+3. Which database records give a requested stay exclusivity during host approval?
+4. How does a reconnecting inbox establish that the viewer still belongs to the conversation?
+5. When is the check-in reminder removed if the stay was cancelled?
+
+### Interview questions for P5
+
+1. Which price wins when a seasonal rule overlaps a weekend?
+2. How does a stale host edit leave a newer price intact?
+3. Why is an iCalendar checkout date exclusive?
+4. What does the occupancy denominator include?
+5. Which actions can a co-host perform after the owner grants schedule access?
+
+### Interview questions for P6
+
+1. How does a one-time recovery code resist concurrent reuse?
+2. What prevents access to a revoked shared wishlist?
+3. Which financial records survive an account closure and why?
+4. How does the web operator prove permission to override a refund?
+5. What changes after the session version increments?
+
+### Interview questions for P7
+
+1. What happens if the worker crashes after sending an email but before deleting the outbox job?
+2. How does a failed job keep its original idempotency key when an operator retries it?
+3. What does a Lighthouse CLS score measure and what user journey did we measure?
+4. What might escape the screenshot colour-grid check or an automated accessibility audit?
+5. Which measurements would demonstrate the recovery time and recovery point objectives during a real outage?
+
+### Local verification, 29 November 2026
+
+The public catalogue returned HTTP 200 on the local replica-set service at port 3000 and the Atlas-backed service at port 3100. A local mobile Lighthouse navigation of the public catalogue scored 92 performance, 100 accessibility, 100 best practices and 100 SEO. Its largest contentful paint was 3.31 seconds and cumulative layout shift was 0.0026. These are single-run lab results for this page.
+
+The local k6 catalogue scenario sent 100 requests with five virtual users. All HTML checks passed with zero HTTP failures and p95 request duration of 30.41 ms. The separate container smoke drill restored 212 documents and reported zero inventory errors. Production recovery and public payment delivery still require deployment-specific evidence.
+
+A keyboard-only walkthrough at 375 px in Chromium reached the skip link, focused location with slash, opened the filter dialog with Enter, and returned focus to its trigger with Escape. The browser journey also closes the photo viewer with Escape and confirms a reservation with Enter. Physical mobile devices and screen readers still need a walkthrough.
+
+The combined suite passed 55 tests with zero failures and zero skips. The responsive suite checked 29 screens or states at each of three widths, producing 87 full-page screenshots. The comparison checks run against stored baselines without regenerating them in CI. The journeys cover a 500 response, a 404 response, offline navigation, host approval, a repeated signed test webhook, a refund, recovery code use, and closure of a disposable account. The hosted merchant page and external map tiles are fixtures in the browser suite.

@@ -6,7 +6,7 @@
     <%- include('../partials/errors') %>
     <label>Email address<input name="email" type="email" autocomplete="username" value="<%= oldInput.email || '' %>" required></label>
     <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
-    <button type="submit">Sign in</button>
+    <label>Authenticator or recovery code (if enabled)<input name="code" autocomplete="one-time-code"></label><button type="submit">Sign in</button>
   </form>
   <p><a href="/auth/forgot">Forgot your password?</a></p>
   <p>New to Stays? <a href="/auth/signup">Create an account</a></p>

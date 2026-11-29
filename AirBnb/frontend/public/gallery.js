@@ -19,7 +19,7 @@ for (const gallery of document.querySelectorAll('[data-gallery]')) {
       event.preventDefault();
       show(i);
       dialog.showModal();
-    }),
+    })
   );
   dialog
     .querySelector('[data-close]')
@@ -28,9 +28,26 @@ for (const gallery of document.querySelectorAll('[data-gallery]')) {
     .querySelectorAll('[data-step]')
     .forEach((button) =>
       button.addEventListener('click', () =>
-        show(index + Number(button.dataset.step)),
-      ),
+        show(index + Number(button.dataset.step))
+      )
     );
+  let touch;
+  dialog.addEventListener(
+    'touchstart',
+    (event) => {
+      touch = event.touches.length === 1 ? event.touches[0] : null;
+    },
+    { passive: true }
+  );
+  dialog.addEventListener('touchend', (event) => {
+    if (!touch) return;
+    const end = event.changedTouches[0],
+      dx = end.clientX - touch.clientX,
+      dy = end.clientY - touch.clientY;
+    if (Math.abs(dx) > 55 && Math.abs(dx) > 2 * Math.abs(dy))
+      show(index + (dx < 0 ? 1 : -1));
+    touch = null;
+  });
   dialog.addEventListener('keydown', (event) => {
     if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
       event.preventDefault();

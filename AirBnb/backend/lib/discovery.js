@@ -66,6 +66,18 @@ function listingDetails(body) {
     if (body[key] !== undefined)
       data[key] = body[key] === '' ? null : integer(body[key], 0, 50);
   }
+  if (body.arrivalMessage !== undefined)
+    data.arrivalMessage = field(body.arrivalMessage, 600, false);
+  if (body.seasonHint !== undefined)
+    data.seasonHint = field(body.seasonHint, 300, false);
+  if (body.nearby !== undefined)
+    data.nearby = field(body.nearby, 300, false)
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .slice(0, 10);
+  if (body.bookingMode)
+    data.bookingMode = choice(body.bookingMode, ['instant', 'request']);
   if (body.cancellationPolicy)
     data.cancellationPolicy = choice(body.cancellationPolicy, [
       'flexible',

@@ -1,5 +1,5 @@
 # Stays
-A server-rendered vacation rental application. Hosts publish individual homes, set capacity and block nights. Guests can search by town, dates and party size, review an INR quote, reserve a home and cancel before local check-in. Payment is arranged outside the application. Each receipt retains the agreed listing details, total and cancellation policy.
+A server-rendered vacation rental application. Hosts publish individual homes, set capacity and block nights. Guests can search by town, dates and party size, review an INR quote, reserve a home and cancel before local check-in. Reservation-only mode arranges payment with the host. Optional Razorpay test checkout adds timed holds and provider reconciliation. Each receipt retains the agreed listing details, total and cancellation policy.
 
 ## Local start
 
@@ -65,3 +65,6 @@ See [the operations guide](ops/README.md) for staging, promotion, alerts, suppor
 The listing editor supports up to twelve photos. Add one at a time, set captions, assign distinct positions, and save. Position one is the public cover. The guest viewer supports Previous, Next, arrow keys and Escape. Hosts can replace an image or remove it while editing. Published listings keep at least one image.
 
 Run the migration preview before release. With writers stopped and a verified backup, apply it even when the database already has the v1 booking marker. The ordered `listing-gallery-v2` migration copies the existing cover without moving or re-uploading its asset. It resumes any remaining listings after interruption. The new release requires the v2 marker. See [delivery status](ROADMAP.md), [decisions](DECISIONS.md) and [operations](ops/README.md).
+
+
+The guest catalogue is at `/homes`. Host pricing is available from the dashboard, and authenticated guests can open `/wishlists`, `/inbox`, `/notifications`, and `/settings`. The component reference is at `/design-system`. See [ROADMAP.md](ROADMAP.md) for the demo and phase acceptance, and [DECISIONS.md](DECISIONS.md) for state, privacy and payment decisions.

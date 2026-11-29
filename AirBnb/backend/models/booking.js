@@ -13,10 +13,27 @@ const schema = new Schema({
     validate: Number.isSafeInteger,
     required: true,
   },
+  guestReview: {
+    type: new Schema(
+      {
+        text: String,
+        cleanliness: Number,
+        accuracy: Number,
+        communication: Number,
+        value: Number,
+      },
+      { _id: false }
+    ),
+  },
+  hostReview: { type: new Schema({ text: String }, { _id: false }) },
+  hostReply: String,
+  reviewsVisible: Boolean,
   bookingDate: { type: Date, default: Date.now },
   status: {
     type: String,
     enum: [
+      'requested',
+      'declined',
       'pending',
       'expired',
       'replaced',
@@ -35,6 +52,7 @@ const schema = new Schema({
       { _id: false }
     ),
   },
+  creditReturned: Boolean,
   payout: {
     type: new Schema(
       { status: String, amount: Number, recordedAt: Date },
@@ -45,8 +63,11 @@ const schema = new Schema({
   amendmentId: oid,
   requestKey: String,
   holdUntil: Date,
+  requestExpires: Date,
+  requiresPayment: Boolean,
   paymentId: String,
   snapshot: {
+    bookingMode: String,
     houseName: { type: String, required: true },
     location: { type: String, required: true },
     nightlyMinor: {
@@ -61,6 +82,10 @@ const schema = new Schema({
         { _id: false }
       ),
     },
+    nightlyRates: { type: [Number], default: undefined },
+    promoCode: String,
+    promoMinor: Number,
+    creditMinor: Number,
     subtotalMinor: Number,
     discountMinor: Number,
     cleaningMinor: Number,
@@ -70,7 +95,7 @@ const schema = new Schema({
     totalMinor: {
       type: Number,
       required: true,
-      min: 1,
+      min: 0,
       validate: Number.isSafeInteger,
     },
     currency: { type: String, enum: ['INR'], required: true },

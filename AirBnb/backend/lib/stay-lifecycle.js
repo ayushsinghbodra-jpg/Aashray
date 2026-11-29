@@ -29,17 +29,41 @@ async function hostTransition(hostId, id, next, now = new Date()) {
       409
     );
     booking.status = next;
-    if (next === 'completed' && booking.paymentId) {
+    if (
+      next === 'completed' &&
+      (booking.paymentId || booking.snapshot.creditMinor)
+    ) {
       booking.payout = {
         status: 'simulated',
         amount:
-          booking.snapshot.totalMinor -
+          booking.snapshot.totalMinor +
+          (booking.snapshot.creditMinor || 0) -
           (booking.snapshot.serviceMinor || 0) -
           (booking.snapshot.gstMinor || 0),
         recordedAt: now,
       };
     }
     await booking.save({ session });
+    if (next === 'completed')
+      await require('../models/community').Reminder.create(
+        [
+          {
+            bookingId: booking._id,
+            kind: 'review',
+            due: new Date(now.getTime() + 86400000),
+          },
+        ],
+        { session }
+      );
+    if (next === 'completed')
+      await require('../models/community').Notice.insertMany(
+        [booking.userId, booking.hostId].map((userId) => ({
+          userId,
+          text: 'Review your stay at ' + booking.snapshot.houseName,
+          path: '/reviews/' + booking.id,
+        })),
+        { session, ordered: true }
+      );
     return booking;
   });
 }

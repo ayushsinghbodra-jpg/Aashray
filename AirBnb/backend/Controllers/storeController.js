@@ -176,23 +176,42 @@ exports.catalog = async (req, res) => {
         .select('houseName')
         .lean()
     : [];
+  const histogram = await Home.aggregate([
+    { $match: { status: 'published' } },
+    { $bucketAuto: { groupBy: '$nightlyMinor', buckets: 8 } },
+  ]);
+  const listings = rows.slice(0, 20).map((home) => {
+    const params = new URLSearchParams();
+    if (home.matchedRange) {
+      params.set('checkInDate', home.matchedRange[0]);
+      params.set('checkOutDate', addDays(home.matchedRange.at(-1), 1));
+    }
+    if (party)
+      for (const [key, value] of Object.entries(party)) params.set(key, value);
+    else if (input.numberOfGuests)
+      params.set('numberOfGuests', input.numberOfGuests);
+    const trip =
+      home.matchedRange &&
+      require('../lib/domain').quote(home, Object.fromEntries(params));
+    return {
+      ...home,
+      partySize: guests,
+      tripTotal: trip?.snapshot.totalMinor,
+      bookingSearch: params.toString(),
+    };
+  });
+  if (input.location && input.checkInDate && listings.length >= 3) {
+    const totals = listings.map((h) => h.tripTotal).filter(Number.isFinite);
+    const minimum = Math.min(...totals);
+    if (totals.some((total) => total > minimum))
+      for (const h of listings) h.lowestTotal = h.tripTotal === minimum;
+  }
   res.render('store/home-list', {
+    homes: listings,
+    histogram,
     recent: recentIds
       .map((id) => recentRows.find((h) => String(h._id) === id))
       .filter(Boolean),
-    homes: rows.slice(0, 20).map((home) => {
-      const params = new URLSearchParams();
-      if (home.matchedRange) {
-        params.set('checkInDate', home.matchedRange[0]);
-        params.set('checkOutDate', addDays(home.matchedRange.at(-1), 1));
-      }
-      if (party)
-        for (const [key, value] of Object.entries(party))
-          params.set(key, value);
-      else if (input.numberOfGuests)
-        params.set('numberOfGuests', input.numberOfGuests);
-      return { ...home, bookingSearch: params.toString() };
-    }),
     hasNext: rows.length > 20,
     page,
     search: search.toString(),
@@ -231,7 +250,51 @@ exports.detail = async (req, res) => {
     home.id,
     ...(req.session.recentHomes || []).filter((id) => id !== home.id),
   ].slice(0, 8);
+  const lists = req.user
+    ? await require('../Routes/wishlists')
+        .List.find({ owner: req.user._id })
+        .select('name')
+        .sort({ _id: -1 })
+        .limit(100)
+    : [];
+  const reviews = await require('../models/booking')
+    .find({
+      homeId: home._id,
+      reviewsVisible: true,
+      'guestReview.text': { $exists: true },
+    })
+    .select('guestReview hostReply')
+    .sort({ _id: -1 })
+    .limit(20);
+  const watching =
+    req.user &&
+    (await require('../models/community').PriceWatch.exists({
+      userId: req.user._id,
+      homeId: home._id,
+    }));
+  const bookingParams = new URLSearchParams();
+  for (const key of [
+    'checkInDate',
+    'checkOutDate',
+    'numberOfGuests',
+    'adults',
+    'children',
+    'infants',
+    'pets',
+  ]) {
+    if (typeof req.query[key] === 'string' && req.query[key])
+      bookingParams.set(key, req.query[key]);
+  }
+  const selection =
+    bookingParams.has('checkInDate') && bookingParams.has('checkOutDate')
+      ? require('../lib/domain').quote(home, Object.fromEntries(bookingParams))
+      : null;
   res.render('store/home-detail', {
+    bookingSearch: bookingParams.toString(),
+    selection,
+    lists,
+    reviews,
+    watching,
     home,
     host,
     listingUrl: process.env.PUBLIC_ORIGIN + '/homes/' + home.id,
@@ -264,45 +327,9 @@ exports.favourite = async (req, res) => {
       { $addToSet: { favourites: id } }
     );
   }
+  if (req.get('accept') === 'application/json')
+    return res.json({ saved: !req.params.homeId });
   res.redirect(303, '/favourites');
-};
-
-exports.contact = async (req, res) => {
-  requireThat(
-    req.body.consent === 'on',
-    'Consent is required to share your reply email.'
-  );
-  const message = field(req.body.message, 1000);
-  const home = await Home.findOne({
-    _id: req.params.homeId,
-    status: 'published',
-  });
-  requireThat(home, 'Listing unavailable.', 404);
-  const owner = await User.findOne({
-    _id: home.hostId,
-    disabledAt: null,
-    verifiedAt: { $ne: null },
-  });
-  requireThat(owner, 'Host is unavailable.', 409);
-  const { Job } = require('../models/operations');
-  await Job.create({
-    kind: 'email',
-    payload: {
-      to: owner.email,
-      subject: 'Guest question about ' + home.houseName,
-      text:
-        'Reply to ' +
-        req.user.email +
-        ' about ' +
-        home.houseName +
-        '.\n\n' +
-        message,
-    },
-  });
-  res.render('message', {
-    title: 'Question sent',
-    message: 'The host can reply to your verified email.',
-  });
 };
 
 exports.locations = async (req, res) => {

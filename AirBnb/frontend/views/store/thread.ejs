@@ -1,0 +1,5 @@
+<%- include('../partials/start',{pageTitle:thread.title}) %><a href="/inbox">Inbox</a><h1><%= thread.title %></h1>
+<ol data-thread="<%= thread.id %>" data-latest="<%= messages.at(-1)?.id||'' %>" data-live="<%= page===1 %>"><% for(const m of messages){const mine=String(m.author)===user.id; %><li><strong><%= mine?'You':'Your travel contact' %></strong><p><%= m.text %></p><small><%= m.createdAt.toISOString().slice(0,16).replace('T',' ') %> UTC <% if(mine){ %><span data-read-message="<%= m.id %>"><%= peerRead && String(peerRead)>=m.id?'· Read':'' %></span><% } %></small></li><% } %></ol><p data-chat-status role="status"></p>
+<a data-new-messages href="/inbox/<%= thread.id %>" hidden>Read new messages</a>
+<form action="/inbox/<%= thread.id %>" method="post"><%- include('../partials/csrf') %><label>Message<textarea name="message" required maxlength="2000"></textarea></label><% if(user.quickReply){ %><button type="button" data-quick-reply="<%= user.quickReply %>">Insert saved reply</button><% } %><button>Send message</button></form>
+<%- include('../partials/pages',{more}) %><%- include('../partials/end') %>

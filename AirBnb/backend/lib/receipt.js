@@ -22,12 +22,22 @@ function sendReceipt(booking, res) {
   for (const [key, label] of [
     ['subtotalMinor', 'Nightly subtotal'],
     ['discountMinor', 'Discount'],
+    ['promoMinor', 'Promotional discount'],
     ['cleaningMinor', 'Cleaning'],
     ['serviceMinor', 'Service'],
     ['gstMinor', 'GST'],
+    ['creditMinor', 'Gift balance applied'],
   ]) {
     if (s[key] != null)
-      doc.text(label + '   ' + inr(key === 'discountMinor' ? -s[key] : s[key]));
+      doc.text(
+        label +
+          '   ' +
+          inr(
+            ['discountMinor', 'promoMinor', 'creditMinor'].includes(key)
+              ? -s[key]
+              : s[key]
+          )
+      );
   }
   doc
     .moveDown()

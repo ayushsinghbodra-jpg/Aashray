@@ -88,7 +88,18 @@ function quote(home, input) {
     days.length >= (home.minStay || 1) && days.length <= (home.maxStay || 30),
     'Dates fall outside the listing’s stay limits.'
   );
-  const subtotalMinor = home.nightlyMinor * days.length;
+  const rates = days.map((day) => {
+    const override = (home.rateRules || []).find(
+      (r) => r.start <= day && day < r.end
+    );
+    const weekend = [5, 6].includes(new Date(day).getUTCDay());
+    return (
+      override?.nightlyMinor ||
+      (weekend && home.weekendMinor) ||
+      home.nightlyMinor
+    );
+  });
+  const subtotalMinor = rates.reduce((sum, rate) => sum + rate, 0);
   const percent =
     days.length >= 28
       ? (home.monthlyDiscount ?? home.weeklyDiscount ?? 0)
@@ -98,8 +109,20 @@ function quote(home, input) {
   const discountMinor = Math.round((subtotalMinor * percent) / 100);
   const cleaningMinor = home.cleaningMinor || 0;
   const serviceMinor = home.serviceMinor || 0;
+  let promoMinor = 0;
+  if (input.promoCode) {
+    requireThat(
+      typeof input.promoCode === 'string' &&
+        home.promoCode &&
+        input.promoCode.trim().toUpperCase() === home.promoCode,
+      'This promo code is unavailable.'
+    );
+    promoMinor = Math.round(
+      ((subtotalMinor - discountMinor) * home.promoPercent) / 100
+    );
+  }
   const taxableMinor =
-    subtotalMinor - discountMinor + cleaningMinor + serviceMinor;
+    subtotalMinor - discountMinor - promoMinor + cleaningMinor + serviceMinor;
   const gstBps = integer(process.env.STAYS_GST_BPS || 0, 0, 10000);
   const policyDays = { flexible: 0, moderate: 5, strict: 14 }[
     home.cancellationPolicy || 'flexible'
@@ -116,9 +139,14 @@ function quote(home, input) {
     guests,
     snapshot: {
       ...(party ? { party } : {}),
+      ...(home.bookingMode === 'request' ? { bookingMode: 'request' } : {}),
       houseName: home.houseName,
       location: home.location,
       nightlyMinor: home.nightlyMinor,
+      ...(rates.some((r) => r !== home.nightlyMinor)
+        ? { nightlyRates: rates }
+        : {}),
+      ...(input.promoCode ? { promoCode: home.promoCode, promoMinor } : {}),
       subtotalMinor,
       cleaningMinor,
       serviceMinor,

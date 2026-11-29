@@ -27,3 +27,20 @@ Count infants toward occupancy and track pets separately. A weekly discount begi
 Use hosted Razorpay test links identified by the booking ID. A webhook or a reconciled captured payment must match the expected INR amount. Provider operations run outside MongoDB transactions. Refund work is stored transactionally with the reason for repayment and uses a stable provider request key. Late payments cannot reclaim released dates.
 
 For a paid amendment, retain the original booking and reserve only additional nights while awaiting payment of the full replacement total. Transfer the overlap and queue the original refund together when capture succeeds. This can temporarily tie up the cost of both reservations; the quote page discloses this before confirmation. Simulate payouts in the booking ledger after checkout. Each of the three cancellation policies allows a full refund before its disclosed local-date cutoff.
+
+
+### Guest and host redesign
+
+Keep Express, EJS and progressive enhancement so a reservation still uses the same CSRF-protected server form and transactional entry point. Instrument Serif and DM Sans are self-hosted with their bundled licenses. The catalogue hero uses Pexels exterior photograph 106399. The light and dark palettes share semantic tokens. A native modal supplies focus containment. The offline worker provides recovery instructions and never caches an account document or replays a submission.
+
+A ten-minute inventory hold starts on instant checkout or host acceptance. Razorpay's hosted link can outlive the hold. The capture transaction checks the Stays deadline and frozen INR amount, and schedules repayment of a late charge. Every retry uses its original booking reference. Promo discounts apply to the nightly subtotal after length-of-stay discounts. Gift balance applies after fees and tax. Wallet debits, nightly inventory and booking creation commit together. Releasing a booking restores its gift balance once.
+
+Keep financial and reservation work in the MongoDB outbox. A worker leases each job, retries with backoff and records terminal failure after sixteen unsuccessful deliveries. An operator can retry the same record with an audited reason. Grafana or Redis are optional infrastructure choices; no cache is authoritative for prices or availability. A useful availability SLO needs a time window, an eligible request population and a success threshold. Test-run timings are measurements of local fixtures.
+
+An imported calendar replaces only previous import blocks within its supported horizon. A co-host can read a limited arrival schedule. Listing ownership is still required to edit, price, archive and publish. The current wizard stores unsent text in the browser tab. File inputs must be selected again after a reload.
+
+Only participants in a completed stay can review. Reviews reveal together or at midnight in the listing's timezone after the review window. Use a transaction for visibility and rating aggregation. Public inquiry conversations are readable only by their two participants. Verification demos confer no identity badge. Browser gift cards and host payouts simulate value. A guest receives no promise of compensation beyond the cancellation and refund behaviour actually implemented.
+
+Operators are configured by account ID in `STAYS_ADMIN_IDS`. Store secrets in the deployment secret store. TOTP enrollment uses authenticated encryption derived from the session secret; plan re-enrollment or recovery when rotating it. Device access is revoked by increasing the account version. Account closure removes login identifiers, private lists and public profile fields. Receipts, past messages and support history are retained as described in the UI.
+
+Browser tests take full-page screenshots and compare downsampled colour grids at three widths. This detects large layout changes and tolerates dynamic references and differences in font rasterisation. Inspect individual screenshots for typography and pixel-level defects. Generate new grids only after reviewing an intentional UI change with `STAYS_UPDATE_VISUALS=1`. CI keeps the full-resolution PNGs as artifacts.

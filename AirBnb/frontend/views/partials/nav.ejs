@@ -1,6 +1,6 @@
 <a href="#main-content" class="skip-link">Skip to content</a><header class="site-header"><nav aria-label="Main navigation" class="container mx-auto p-4 flex flex-wrap gap-4 items-center">
-<a href="/" class="wordmark">Stays</a><a href="/homes">Find a home</a>
-<% if(user){ %><a href="/bookings">My bookings</a><a href="/favourites">Favourites</a>
-<% if(user.userType==='host'){ %><a href="/host/host-home-list">Host dashboard</a><a href="/host/add-home">Add home</a><% } %>
-<a href="/account">Account &amp; support</a><form method="post" action="/auth/logout"><input type="hidden" name="_csrf" value="<%= csrf %>"><button>Sign out</button></form>
-<% }else{ %><a href="/auth/login">Sign in</a><a href="/auth/signup">Create account</a><% } %><a href="/terms">Terms &amp; privacy</a></nav></header>
+<a href="/" class="wordmark">Stays</a><a href="/homes"><%= t('Find a home') %></a>
+<% if(user){ %><a href="/bookings"><%= t('My bookings') %></a><a href="/wishlists"><%= t('Wishlists') %></a>
+<% if(user.userType==='host'){ %><a href="/host/host-home-list"><%= t('Host dashboard') %></a><a href="/host/add-home"><%= t('Add home') %></a><% } %>
+<a href="/inbox"><%= t('Inbox') %></a><a href="/notifications"><%= t('Notifications') %></a><a href="/account"><%= t('Account & support') %></a><form method="post" action="/auth/logout"><input type="hidden" name="_csrf" value="<%= csrf %>"><button><%= t('Sign out') %></button></form>
+<% }else{ %><a href="/auth/login"><%= t('Sign in') %></a><a href="/auth/signup"><%= t('Create account') %></a><% } %></nav></header>

@@ -38,7 +38,7 @@ exports.page = async (req, res) => {
           'Original reservation unavailable.',
           404
         );
-      result = quote(home, input);
+      result = await require('../lib/credits').tripQuote(home, input, req.user);
       requireThat(
         !(await Night.exists({
           homeId: home._id,
@@ -99,12 +99,54 @@ exports.history = async (req, res) => {
   const page = integer(req.query.page || 1, 1, 10000);
   const query = { userId: req.user._id };
   if (req.params.id) query._id = req.params.id;
+  const tab = req.query.tab || 'all';
+  requireThat(
+    ['all', 'upcoming', 'past', 'cancelled'].includes(tab),
+    'Choose a trip filter.'
+  );
+  if (!req.params.id && tab !== 'all') {
+    const inactive = [
+      'cancelled',
+      'expired',
+      'replaced',
+      'refunded',
+      'declined',
+    ];
+    if (tab === 'cancelled') query.status = { $in: inactive };
+    else {
+      query.status = { $nin: inactive };
+      const operator = tab === 'past' ? '$lte' : '$gt';
+      query.$expr = {
+        [operator]: [
+          {
+            $dateToString: {
+              format: '%Y-%m-%d',
+              date: '$checkOutDate',
+              timezone: 'UTC',
+            },
+          },
+          {
+            $dateToString: {
+              format: '%Y-%m-%d',
+              date: '$$NOW',
+              timezone: '$snapshot.timezone',
+            },
+          },
+        ],
+      };
+    }
+  }
   const bookings = await Booking.find(query)
     .sort({ _id: -1 })
     .skip((page - 1) * 20)
     .limit(20);
   requireThat(!req.params.id || bookings.length, 'Reservation not found.', 404);
-  res.render('store/bookings', { bookings, page });
+  res.render('store/bookings', {
+    bookings,
+    page,
+    tab,
+    detail: Boolean(req.params.id),
+  });
 };
 exports.cancel = async (req, res) => {
   await bookings.cancel(req.user, req.params.bookingId);

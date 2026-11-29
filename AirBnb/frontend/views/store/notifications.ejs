@@ -1,0 +1,2 @@
+<%- include('../partials/start',{pageTitle:'Notifications'}) %><h1>Notifications</h1>
+<% if(!rows.length){ %><div class="panel empty"><h2>No notifications on this page</h2></div><% }else{ %><form method="post" action="/notifications/read"><%- include('../partials/csrf') %><button>Mark all as read</button></form><% } for(const row of rows){ %><article><a href="<%= row.path %>"><%= row.text %></a> <%= row.read?'':'· Unread' %></article><% } %><%- include('../partials/pages',{more}) %><%- include('../partials/end') %>

@@ -1,9 +1,9 @@
 <% const images=home.photos?.length ? home.photos : (home.photo?.url ? [home.photo] : []); if(images.length){ %>
 <section aria-label="Listing photos" data-gallery>
-  <div class="grid gap-3 sm:grid-cols-2">
+  <div class="gallery-grid">
     <% images.forEach((image,i)=>{ %>
       <figure><a data-full-image href="<%= image.url %>" aria-label="Open photo <%= i+1 %> of <%= images.length %>">
-        <img class="listing-photo" loading="<%= i?'lazy':'eager' %>" src="<%= image.url %>" alt="<%= image.caption || home.houseName+' — photo '+(i+1) %>">
+        <img class="listing-photo" loading="<%= i?'lazy':'eager' %>" src="<%= image.url %>" width="960" height="640" <% if(image.url.startsWith('https://res.cloudinary.com/') && image.url.includes('/image/upload/')){ %>srcset="<%= [360,640,960,1440].map(w=>image.url.replace('/image/upload/','/image/upload/f_auto,q_auto,w_'+w+'/')+' '+w+'w').join(', ') %>" sizes="(max-width: 700px) 92vw, 50vw"<% } %> alt="<%= image.caption || home.houseName+' — photo '+(i+1) %>">
       </a><% if(image.caption){ %><figcaption><%= image.caption %></figcaption><% } %></figure>
     <% }); %>
   </div>

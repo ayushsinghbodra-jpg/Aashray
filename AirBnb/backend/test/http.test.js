@@ -217,6 +217,11 @@ test('host signs up, verifies the emailed link and saves a multipart listing dra
     account.verifiedAt = update.$set.verifiedAt;
     return account;
   });
+  t.mock.method(User, 'updateOne', async (filter) => ({
+    matchedCount: Number(
+      String(filter._id) === account.id && !account.disabledAt
+    ),
+  }));
   const listings = t.mock.method(Home, 'create', async (docs) => docs);
   process.env.SESSION_SECRET = 'isolated test for host form submission';
   const origin = (process.env.PUBLIC_ORIGIN = 'http://localhost:3000'),
@@ -276,4 +281,46 @@ test('host signs up, verifies the emailed link and saves a multipart listing dra
   assert.equal(home.nightlyMinor, 45050);
   assert.equal(home.status, 'draft');
   assert.equal(String(home.hostId), account.id);
+});
+
+test('sitemap publishes only public listing IDs at the configured canonical origin', async (t) => {
+  t.mock.method(Home, 'countDocuments', async (filter) => {
+    assert.deepEqual(filter, { status: 'published' });
+    return 1;
+  });
+  const rows = {
+    sort() {
+      return this;
+    },
+    skip() {
+      return this;
+    },
+    limit() {
+      return this;
+    },
+    select() {
+      return this;
+    },
+    lean() {
+      return [{ _id: 'abc123' }];
+    },
+  };
+  t.mock.method(Home, 'find', (filter) => {
+    assert.deepEqual(filter, { status: 'published' });
+    return rows;
+  });
+  process.env.PUBLIC_ORIGIN = 'http://localhost:3000';
+  const app = createApp(new session.MemoryStore());
+  assert.match(
+    (await request(app, '/robots.txt')).body,
+    /Sitemap: http:\/\/localhost:3000\/sitemap.xml/
+  );
+  assert.match(
+    (await request(app, '/sitemap.xml')).body,
+    /sitemap.xml\?page=1/
+  );
+  assert.match(
+    (await request(app, '/sitemap.xml?page=1')).body,
+    /localhost:3000\/homes\/abc123/
+  );
 });

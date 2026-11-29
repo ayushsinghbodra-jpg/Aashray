@@ -107,3 +107,61 @@ test('Razorpay requires the exact signed raw body before processing a payment ev
     });
   }
 });
+test('calendar import validates all-day spans, deduplicates and excludes the checkout night', () => {
+  const { importedDays } = require('../lib/ical');
+  const file = [
+    'BEGIN:VCALENDAR',
+    'BEGIN:VEVENT',
+    'DTSTART;VALUE=DATE:20900201',
+    'DTEND;VALUE=DATE:20900204',
+    'END:VEVENT',
+    'END:VCALENDAR',
+  ].join('\r\n');
+  assert.deepEqual(importedDays(file, '2090-02-02'), [
+    '2090-02-02',
+    '2090-02-03',
+  ]);
+  assert.throws(() =>
+    importedDays(file.replace('DTSTART;VALUE=DATE', 'RRULE'), '2090-01-01')
+  );
+  assert.throws(() =>
+    importedDays(file.replace('20900201', '20900231'), '2090-01-01')
+  );
+});
+test('seasonal pricing overrides weekend pricing and preserves the nightly breakdown', () => {
+  const { quote } = require('../lib/domain');
+  const h = {
+    timezone: 'UTC',
+    capacity: 2,
+    nightlyMinor: 10000,
+    weekendMinor: 20000,
+    rateRules: [
+      { start: '2090-05-05', end: '2090-05-06', nightlyMinor: 30000 },
+    ],
+  };
+  const { snapshot } = quote(h, {
+    checkInDate: '2090-05-05',
+    checkOutDate: '2090-05-08',
+    numberOfGuests: 1,
+  });
+  assert.deepEqual(snapshot.nightlyRates, [30000, 20000, 10000]);
+  assert.equal(snapshot.totalMinor, 60000);
+});
+test('one-sided reviews open at the checkout-local midnight across the DST change', () => {
+  const { localDeadline } = require('../lib/reviews');
+  const checkOutDate = new Date('2026-10-25');
+  assert.equal(
+    localDeadline({
+      checkOutDate,
+      snapshot: { timezone: 'America/New_York' },
+    }).toISOString(),
+    '2026-11-08T05:00:00.000Z'
+  );
+  assert.equal(
+    localDeadline({
+      checkOutDate,
+      snapshot: { timezone: 'Asia/Kolkata' },
+    }).toISOString(),
+    '2026-11-07T18:30:00.000Z'
+  );
+});

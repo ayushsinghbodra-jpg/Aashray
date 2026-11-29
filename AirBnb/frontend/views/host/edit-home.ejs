@@ -1,24 +1,26 @@
 <%- include('../partials/start',{pageTitle:'Listing details'}) %><h1><%= home._id?'Edit listing':'Create listing' %></h1>
 <% if(typeof error!=='undefined' && error){ %><p role="alert"><%= error %> If you selected a photo, choose it again before saving.</p><% } %>
-<form action="/host/<%= home._id?'edit-home/'+home._id:'add-home' %>" method="post" enctype="multipart/form-data"><%- include('../partials/csrf') %><% if(home._id){ %><input type="hidden" name="revision" value="<%= home.revision %>"><% } %>
-<label>Listing name<input name="houseName" maxlength="120" value="<%= home.houseName||'' %>" required></label>
+<button hidden type="button" data-guided aria-pressed="false">Guided editing</button><nav class="rail" aria-label="Listing steps"><a href="#basics">Basics</a><a href="#features">Features</a><a href="#pricing">Policies and pricing</a><a href="#photos">Photos</a><a href="#publish">Publish</a></nav>
+<form data-host-draft="<%= user.id %>-<%= home._id||'new' %>-<%= home.revision||0 %>" action="/host/<%= home._id?'edit-home/'+home._id:'add-home' %>" method="post" enctype="multipart/form-data"><%- include('../partials/csrf') %><% if(home._id){ %><input type="hidden" name="revision" value="<%= home.revision %>"><% } %>
+<section id="basics"><h2>Basics</h2><label>Listing name<input name="houseName" maxlength="120" value="<%= home.houseName||'' %>" required></label>
 <label>Town or city<input name="location" maxlength="160" value="<%= home.location||'' %>" required></label>
 <label>Description<textarea name="description" maxlength="3000"><%= home.description||'' %></textarea></label>
 <label>Nightly rate in INR<input name="price" type="number" min="0.01" max="9999999.99" step="0.01" value="<%= home.priceInput ?? (home.nightlyMinor?home.nightlyMinor/100:'') %>" required></label>
 <label>Maximum guests<input name="capacity" type="number" min="1" max="50" value="<%= home.capacity||1 %>" required></label>
 <label>Maximum pets<input type="number" min="0" max="10" name="maxPets" value="<%= home.maxPets||0 %>"></label>
 <label>Local time zone<input name="timezone" value="<%= home.timezone||'Asia/Kolkata' %>" required></label>
-<%- include('../partials/discovery-fields',{host:true,values:home}) %>
+</section><section id="features"><h2>Features</h2><%- include('../partials/discovery-fields' ,{host:true,values:home}) %>
 <% for(const [key,label] of Object.entries(discovery.descriptions)){ %><label><%= label %><textarea name="<%= key %>" maxlength="1000"><%= home[key]||'' %></textarea></label><% } %>
 <% for(const [key,label] of [['checkInTime','Check-in time'],['checkOutTime','Checkout time']]){ %><label><%= label %><input type="time" name="<%= key %>" value="<%= home[key]||'' %>"></label><% } %>
+</section><section id="pricing"><h2>Policies and pricing</h2><label>Private message for the check-in reminder<textarea name="arrivalMessage" maxlength="600"><%= home.arrivalMessage||'' %></textarea></label><label>Local season tip<input name="seasonHint" maxlength="300" value="<%= home.seasonHint||'' %>"></label><label>Nearby places (comma separated)<input name="nearby" maxlength="300" value="<%= (home.nearby||[]).join(', ') %>"></label><label>Booking method<select name="bookingMode"><option value="instant">Instant booking</option><option value="request" <%= home.bookingMode==='request'?'selected':'' %>>Host approval within 24 hours</option></select></label>
 <label>Cancellation policy<select name="cancellationPolicy"><% for(const [key,label] of [['flexible','Flexible · before check-in day'],['moderate','Moderate · before five days prior'],['strict','Strict · before fourteen days prior']]){ %><option value="<%= key %>" <%= home.cancellationPolicy===key?'selected':'' %>><%= label %></option><% } %></select></label>
 <fieldset><legend>Fees, discounts and stay limits</legend>
 <% for(const [key,label] of [['cleaning','Cleaning fee'],['service','Service fee']]){ %><label><%= label %> per stay (INR)<input name="<%= key %>" type="number" min="0" step=".01" value="<%= home[key] ?? (home[key+'Minor']||0)/100 %>"></label><% } %>
 <% for(const [key,label,min,max] of [['weeklyDiscount','Discount for 7+ nights (%)',0,99],['monthlyDiscount','Discount for 28+ nights (%)',0,99],['minStay','Minimum nights',1,30],['maxStay','Maximum nights',1,30]]){ %><label><%= label %><input name="<%= key %>" type="number" min="<%= min %>" max="<%= max %>" value="<%= home[key] ?? '' %>"></label><% } %></fieldset>
-<fieldset><legend>Photo gallery</legend>
+</section><section id="photos"><fieldset><legend>Photo gallery</legend>
 <% const photos=home.photos?.length?home.photos:home.photo?.url?[{...home.photo,_id:home._id}]:[]; if(photos.length){ %>
 <p>The first position is the cover. Use different positions for photos you keep.</p>
-<% photos.forEach((photo,i)=>{ %><fieldset><legend>Photo <%= i+1 %></legend>
+<% photos.forEach((photo,i)=>{ %><fieldset draggable="true" data-photo-order><legend>Photo <%= i+1 %></legend>
 <img class="w-32 rounded" src="<%= photo.url %>" alt="<%= photo.caption || 'Listing photo '+(i+1) %>">
 <label>Position <input type="number" name="position_<%= photo._id %>" min="1" max="12" value="<%= i+1 %>"></label>
 <label>Caption <input name="caption_<%= photo._id %>" maxlength="180" value="<%= photo.caption || '' %>"></label>
@@ -28,4 +30,4 @@
 <% } %>
 <label>New photo (JPEG or PNG, up to 5 MB)<input name="photo" type="file" accept="image/jpeg,image/png"></label>
 <label>New photo caption<input name="newCaption" maxlength="180"></label></fieldset>
-<label>Publication status<select name="status"><option value="draft">Draft</option><option value="published" <%= home.status==='published'?'selected':'' %>>Published</option></select></label><button>Save listing</button></form><%- include('../partials/end') %>
+</section><section id="publish"><h2>Publish</h2><ul data-checklist aria-label="Publish checklist"></ul><p data-draft-status role="status"></p><label>Publication status<select name="status"><option value="draft">Draft</option><option value="published" <%= home.status==='published'?'selected':'' %>>Published</option></select></label><button>Save listing</button></section></form><%- include('../partials/end') %>

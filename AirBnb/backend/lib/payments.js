@@ -47,18 +47,14 @@ async function checkout(booking) {
     (item) => item.reference_id === reference
   );
   if (!link)
-    requireThat(
-      booking.holdUntil.getTime() - Date.now() >= 16 * 60000,
-      'There is too little time left to open a new payment link. Cancel this hold and request a fresh quote.',
-      409
-    );
-  if (!link)
     link = await api('payment_links', {
       amount: booking.snapshot.totalMinor,
       currency: 'INR',
       accept_partial: false,
       reference_id: reference,
-      expire_by: Math.floor(booking.holdUntil.getTime() / 1000),
+      expire_by: Math.ceil(
+        Math.max(booking.holdUntil.getTime(), Date.now() + 16 * 60000) / 1000
+      ),
       notify: { sms: false, email: false },
       description: 'Stays test reservation ' + reference,
     });
@@ -68,6 +64,11 @@ async function checkout(booking) {
       link.currency === 'INR' &&
       link.status === 'created',
     'Payment link is unavailable.',
+    409
+  );
+  requireThat(
+    booking.holdUntil > new Date(),
+    'The date hold has expired.',
     409
   );
   const url = new URL(link.short_url);
@@ -101,7 +102,13 @@ function verifiedBody(raw, signature) {
   }
 }
 async function releaseNights(booking, session) {
+  await require('./credits').restore(booking, session);
   await Night.deleteMany({ bookingId: booking._id }, { session });
+  if (booking.holdUntil && !booking.paymentId)
+    await Job.create(
+      [{ kind: 'reconcile-payment', payload: { bookingId: booking.id } }],
+      { session }
+    );
   if (booking.replaces)
     await Booking.updateOne(
       { _id: booking.replaces, amendmentId: booking._id },
@@ -192,6 +199,7 @@ async function capturePayment(link, payment, now = new Date()) {
           { session }
         );
         await Night.deleteMany({ bookingId: previous._id }, { session });
+        await require('./credits').restore(previous, session);
         previous.status = 'replaced';
         previous.amendmentId = undefined;
         await previous.save({ session });
@@ -267,6 +275,14 @@ async function reconcile(id) {
   const link = data.payment_links?.find(
     (row) => row.reference_id === booking.id
   );
+  if (
+    link?.status === 'created' &&
+    (['expired', 'cancelled'].includes(booking.status) ||
+      booking.holdUntil <= new Date())
+  ) {
+    await api('payment_links/' + encodeURIComponent(link.id) + '/cancel', {});
+    return;
+  }
   if (!link || link.status !== 'paid') return;
   const details = await api('payment_links/' + encodeURIComponent(link.id));
   requireThat(
