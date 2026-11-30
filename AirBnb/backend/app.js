@@ -58,7 +58,8 @@ function createApp(store) {
       'Referrer-Policy': 'strict-origin',
       'X-Frame-Options': 'DENY',
       'Content-Security-Policy':
-        "default-src 'self'; img-src 'self' https://tile.openstreetmap.org https://res.cloudinary.com; style-src 'self'; script-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'" +
+        "default-src 'self'; img-src 'self' https://tile.openstreetmap.org https://res.cloudinary.com; style-src 'self'; script-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; connect-src 'self' " +
+        String(process.env.PUBLIC_ORIGIN || '').replace(/^http/, 'ws') +
         (require('./lib/payments').enabled()
           ? ' https://rzp.io https://rzp.io.in https://rzp.in https://pages.razorpay.com'
           : ''),
@@ -292,6 +293,7 @@ function createApp(store) {
   app.use('/', require('./Routes/community'));
   app.use('/', require('./Routes/wishlists').router);
   app.use('/', require('./Routes/trust'));
+  app.use('/', require('./Routes/push'));
   app.use('/', require('./Routes/storeRouter'));
   app.use('/auth', require('./Routes/authRouter'));
   app.use('/host', require('./Routes/hostRouter'));
@@ -431,6 +433,15 @@ async function start() {
   const server = app.listen(process.env.PORT || 3000, () =>
     console.log('Aashray is ready at ' + origin.origin)
   );
+  if (process.env.WS_ENABLED !== 'false')
+    require('./lib/realtime').attach(
+      server,
+      require('./lib/chat').deps({
+        store,
+        secret: process.env.SESSION_SECRET,
+        origin: origin.origin,
+      })
+    );
   let running = null;
   const timer = setInterval(() => {
     if (!running)

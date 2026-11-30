@@ -18,6 +18,7 @@
     "bcryptjs": "^3.0.3",
     "cloudinary": "^2.10.0",
     "connect-mongodb-session": "^5.0.0",
+    "cookie-signature": "^1.2.2",
     "dotenv": "^16.4.5",
     "ejs": "^6.0.1",
     "express": "^5.2.1",
@@ -27,7 +28,9 @@
     "multer": "^2.1.1",
     "otpauth": "9.4.1",
     "pdfkit": "0.17.2",
-    "validator": "^13.15.35"
+    "validator": "^13.15.35",
+    "web-push": "^3.6.7",
+    "ws": "^8.23.1"
   },
   "engines": {
     "node": ">=22"

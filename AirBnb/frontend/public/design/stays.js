@@ -26,18 +26,21 @@ document.addEventListener('keydown', (event) => {
   }
 });
 const thread = document.querySelector('[data-thread][data-live=true]');
-if (thread && window.EventSource) {
+if (thread) {
   const base = '/inbox/' + thread.dataset.thread;
-  const stream = new EventSource(base + '/events');
   const draft = document.querySelector('[name=message]');
   const status = document.querySelector('[data-chat-status]');
-  stream.onmessage = (event) => {
-    const update = JSON.parse(event.data);
+  let typingTimer = 0;
+  const apply = (update) => {
     if (update.read)
       document.querySelectorAll('[data-read-message]').forEach((el) => {
         if (el.dataset.readMessage <= update.read) el.textContent = '· Read';
       });
-    status.textContent = update.typing ? 'Typing…' : '';
+    if ('typing' in update) {
+      status.textContent = update.typing ? 'Typing…' : '';
+      clearTimeout(typingTimer);
+      if (update.typing) typingTimer = setTimeout(() => (status.textContent = ''), 6500);
+    }
     if (update.latest && update.latest !== thread.dataset.latest) {
       if (draft.value || document.activeElement === draft)
         document.querySelector('[data-new-messages]').hidden = false;
@@ -45,15 +48,61 @@ if (thread && window.EventSource) {
     }
   };
   let last = 0;
-  draft.addEventListener('input', () => {
+  let socket = null;
+  let stream = null;
+  let retries = 0;
+  let closed = false;
+  const sendTyping = () => {
     if (Date.now() - last < 4000) return;
     last = Date.now();
-    fetch(base + '/typing', {
-      method: 'POST',
-      headers: { 'x-csrf-token': draft.form.elements._csrf.value },
-    }).catch(() => {});
+    if (socket && socket.readyState === 1)
+      socket.send(JSON.stringify({ type: 'typing', threadId: thread.dataset.thread }));
+    else
+      fetch(base + '/typing', {
+        method: 'POST',
+        headers: { 'x-csrf-token': draft.form.elements._csrf.value },
+      }).catch(() => {});
+  };
+  draft.addEventListener('input', sendTyping);
+  const useSse = () => {
+    if (stream || !window.EventSource) return;
+    stream = new EventSource(base + '/events');
+    stream.onmessage = (event) => apply(JSON.parse(event.data));
+  };
+  const connect = () => {
+    if (closed || !window.WebSocket) return useSse();
+    const ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws');
+    let joined = false;
+    ws.onopen = () => ws.send(JSON.stringify({ type: 'join', threadId: thread.dataset.thread }));
+    ws.onmessage = (event) => {
+      const update = JSON.parse(event.data);
+      if (update.type === 'joined') {
+        joined = true;
+        retries = 0;
+        socket = ws;
+        const last = thread.dataset.latest;
+        if (last) ws.send(JSON.stringify({ type: 'read', threadId: thread.dataset.thread, messageId: last }));
+        return;
+      }
+      if (update.type === 'denied') return ws.close();
+      apply(update);
+    };
+    ws.onclose = () => {
+      socket = null;
+      if (closed) return;
+      // Fall back to SSE if the socket never joined or keeps failing; otherwise reconnect with backoff.
+      if (!joined || retries >= 5) return useSse();
+      retries += 1;
+      setTimeout(connect, Math.min(30000, 1000 * 2 ** retries));
+    };
+    ws.onerror = () => {};
+  };
+  connect();
+  window.addEventListener('pagehide', () => {
+    closed = true;
+    if (socket) socket.close();
+    if (stream) stream.close();
   });
-  window.addEventListener('pagehide', () => stream.close());
 }
 const hostDraft = document.querySelector('[data-host-draft]');
 if (hostDraft) {
@@ -482,4 +531,43 @@ for (const timer of document.querySelectorAll('[data-hold-until]')) {
   }
   const interval = setInterval(render, 1000);
   render();
+}
+
+const pushPanel = document.querySelector('[data-push-panel]');
+if (pushPanel && 'serviceWorker' in navigator && 'PushManager' in window) {
+  const button = pushPanel.querySelector('[data-push-toggle]');
+  const note = pushPanel.querySelector('[data-push-status]');
+  const csrf = pushPanel.querySelector('[name=_csrf]').value;
+  const b64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  fetch('/push/key').then((r) => (r.ok ? r.json() : null)).then(async (k) => {
+    if (!k) return;
+    pushPanel.hidden = false;
+    const reg = await navigator.serviceWorker.ready;
+    const sync = async () => {
+      const sub = await reg.pushManager.getSubscription();
+      button.textContent = sub ? 'Disable on this device' : 'Enable on this device';
+      return sub;
+    };
+    await sync();
+    button.addEventListener('click', async () => {
+      try {
+        const existing = await reg.pushManager.getSubscription();
+        if (existing) {
+          await fetch('/push/unsubscribe', { method: 'POST', headers: { 'x-csrf-token': csrf, 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ endpoint: existing.endpoint }) });
+          await existing.unsubscribe();
+        } else {
+          if ((await Notification.requestPermission()) !== 'granted') throw Error('Permission was not granted.');
+          const pad = '='.repeat((4 - (k.key.length % 4)) % 4);
+          const raw = atob((k.key + pad).replace(/-/g, '+').replace(/_/g, '/'));
+          const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: Uint8Array.from(raw, (c) => c.charCodeAt(0)) });
+          const res = await fetch('/push/subscribe', { method: 'POST', headers: { 'x-csrf-token': csrf, 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ endpoint: sub.endpoint, p256dh: b64(sub.getKey('p256dh')), auth: b64(sub.getKey('auth')) }) });
+          if (!res.ok) { await sub.unsubscribe(); throw Error('Could not save this device.'); }
+        }
+        note.textContent = '';
+      } catch (e) {
+        note.textContent = e.message;
+      }
+      await sync();
+    });
+  }).catch(() => {});
 }

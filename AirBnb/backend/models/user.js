@@ -12,6 +12,7 @@ const schema = new Schema({
   about: String,
   languages: String,
   reminders: { type: Boolean, default: true },
+  push: { type: Boolean, default: true },
   verificationDemoAt: Date,
   identity: {
     status: { type: String, enum: ['unverified', 'pending', 'verified', 'rejected'] },

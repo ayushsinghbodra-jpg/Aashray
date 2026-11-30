@@ -142,6 +142,7 @@ router.post(
     await mongoose.connection.transaction((s) =>
       send(thread, req.user, field(req.body.message, 2000), s)
     );
+    await require('../lib/chat').announceMessage(thread).catch(() => {});
     res.redirect(303, '/inbox/' + thread.id);
   }
 );

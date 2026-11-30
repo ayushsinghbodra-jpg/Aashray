@@ -25,6 +25,7 @@ const notice = new Schema(
     text: String,
     path: String,
     read: { type: Boolean, default: false },
+    pushedAt: Date,
   },
   { timestamps: true }
 );

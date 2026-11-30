@@ -20,3 +20,9 @@ Updated after Phase 1 (secrets and hygiene). Nothing below can be done by code.
 - Identity verification is a **manual stub**: users request it, an operator approves in /admin. A real DigiLocker/Digio adapter needs provider onboarding, keys and a legal/privacy review before storing any ID data. Recommended: leave as stub for now.
 - Decide whether to turn the gates on: `STAYS_ID_HOSTS=true` and `STAYS_ID_BOOKING_ABOVE_MINOR=<paise>`.
 - Someone must review the admin risk queue, reports and disputes. Disputes record a decision only; refunds are still applied by an operator action.
+
+## Realtime, push, iCal, localization (Phase 5)
+- **Push keys:** run `npx web-push generate-vapid-keys` and set `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and `VAPID_SUBJECT` (a `mailto:` you own) in Render. Without them push stays off and the settings panel stays hidden. Test on a real phone: iOS needs the site installed to the home screen.
+- **WebSockets:** on by default, single process only. Render free tier supports them but sleeps after ~15 min idle, which drops sockets (clients reconnect or fall back to SSE). Running more than one instance needs a shared pub/sub (Redis), planned for Phase 6.
+- **Translations:** Hindi and Telugu strings were written by the assistant, not a native speaker. Have someone fluent review `AirBnb/backend/locales/{hi,te}.json` before launch.
+- **iCal sync:** the host URL must be public https. Platform calendars that require login will fail and, after 3 failures, notify the host.

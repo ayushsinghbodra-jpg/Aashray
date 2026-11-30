@@ -52,53 +52,21 @@ r.get('/calendar/:homeId/export.ics', c.owned, async (req, res) => {
     .send([...lines, 'END:VCALENDAR', ''].join('\r\n'));
 });
 r.post('/calendar/:homeId/import', c.owned, async (req, res) => {
-  const { Night } = require('../models/operations'),
-    Home = require('../models/home'),
-    { today, requireThat } = require('../lib/domain');
+  const { today } = require('../lib/domain');
   const start = today(req.home.timezone),
     days = require('../lib/ical').importedDays(req.body.calendar, start);
-  await require('mongoose').connection.transaction(async (session) => {
-    requireThat(
-      await Home.findOneAndUpdate(
-        { _id: req.home._id, hostId: req.user._id, status: 'published' },
-        { $inc: { inventoryRevision: 1 } },
-        { session }
-      ),
-      'Listing unavailable.',
-      409
-    );
-    const conflicts = await Night.exists({
-      homeId: req.home._id,
-      day: { $in: days },
-      source: { $ne: 'ical' },
-    }).session(session);
-    requireThat(
-      !conflicts,
-      'Import overlaps an existing booking or manual block. Review the calendar.',
-      409
-    );
-    await Night.deleteMany(
-      {
-        homeId: req.home._id,
-        source: 'ical',
-        day: { $gte: start, $nin: days },
-      },
-      { session }
-    );
-    if (days.length)
-      await Night.bulkWrite(
-        days.map((day) => ({
-          updateOne: {
-            filter: { homeId: req.home._id, day, source: 'ical' },
-            update: {
-              $setOnInsert: { homeId: req.home._id, day, source: 'ical' },
-            },
-            upsert: true,
-          },
-        })),
-        { session }
-      );
-  });
+  await require('../lib/calendar-sync').applyImport(req.home, days, start, req.user._id);
+  res.redirect(303, '/host/pricing/' + req.home.id);
+});
+// Scheduled import: store (or clear) a public https iCal URL; the worker syncs it every 30 minutes.
+r.post('/calendar/:homeId/url', c.owned, async (req, res) => {
+  const Home = require('../models/home');
+  const url = String(req.body.icalUrl || '').trim();
+  if (url) await require('../lib/safe-fetch').assertPublicUrl(url);
+  await Home.updateOne(
+    { _id: req.home._id, hostId: req.user._id },
+    url ? { $set: { icalUrl: url, icalSync: { failures: 0 } } } : { $unset: { icalUrl: '', icalSync: '' } }
+  );
   res.redirect(303, '/host/pricing/' + req.home.id);
 });
 r.get('/pricing/:homeId', c.owned, (req, res) =>
