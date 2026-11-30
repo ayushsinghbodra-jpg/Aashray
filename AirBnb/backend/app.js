@@ -212,6 +212,7 @@ function createApp(store) {
   app.use(
     express.urlencoded({ extended: false, limit: '32kb', parameterLimit: 30 })
   );
+  app.use(require('./lib/sanitize').noOperators);
   app.use(
     session({
       name: 'sessionId',
