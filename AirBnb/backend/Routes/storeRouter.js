@@ -67,6 +67,14 @@ r.get('/bookings/:bookingId/trip.ics', a, async (req, res) => {
       ].join('\r\n')
     );
 });
+r.get('/bookings/:bookingId/invoice.pdf', a, async (req, res) => {
+  const booking = await require('../models/booking').findOne({
+    _id: req.params.bookingId,
+    userId: req.user._id,
+  });
+  require('../lib/domain').requireThat(booking, 'Reservation not found.', 404);
+  require('../lib/invoice').sendInvoice(booking, res);
+});
 r.get('/bookings/:bookingId/receipt.pdf', a, async (req, res) => {
   const booking = await require('../models/booking').findOne({
     _id: req.params.bookingId,
@@ -90,7 +98,7 @@ r.post(
       'Reservation not found.',
       404
     );
-    res.redirect(303, await require('../lib/payments').checkout(booking));
+    res.redirect(303, await require('../lib/payment-provider').checkout(booking));
   }
 );
 r.post('/bookings/:bookingId/cancel', a, b.cancel);

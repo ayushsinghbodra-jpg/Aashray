@@ -160,7 +160,7 @@ function quote(home, input) {
       cancelBeforeDay: cutoff,
       policy:
         terms +
-        (home.isDemo ? ' Demo reservation only. No payment is required.' : process.env.STAYS_PAYMENTS === 'razorpay-test'
+        (home.isDemo ? ' Demo reservation only. No payment is required.' : require('./payment-provider').mode() === 'razorpay_test'
           ? ' Test payment only. Full refund within the cancellation window.'
           : ' No online payment is collected.'),
     },
