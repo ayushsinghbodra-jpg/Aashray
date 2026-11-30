@@ -15,3 +15,8 @@ Updated after Phase 1 (secrets and hygiene). Nothing below can be done by code.
 - Render account, GitHub authorised, Blueprint approved.
 - Cloudinary and Resend (existing). Resend: verify a sender domain to email anyone but yourself.
 - Optional: Sentry DSN, Slack webhook for alerts.
+
+## Trust and safety (Phase 4)
+- Identity verification is a **manual stub**: users request it, an operator approves in /admin. A real DigiLocker/Digio adapter needs provider onboarding, keys and a legal/privacy review before storing any ID data. Recommended: leave as stub for now.
+- Decide whether to turn the gates on: `STAYS_ID_HOSTS=true` and `STAYS_ID_BOOKING_ABOVE_MINOR=<paise>`.
+- Someone must review the admin risk queue, reports and disputes. Disputes record a decision only; refunds are still applied by an operator action.

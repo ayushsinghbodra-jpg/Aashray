@@ -13,6 +13,12 @@ const schema = new Schema({
   languages: String,
   reminders: { type: Boolean, default: true },
   verificationDemoAt: Date,
+  identity: {
+    status: { type: String, enum: ['unverified', 'pending', 'verified', 'rejected'] },
+    provider: String,
+    ref: String,
+    updatedAt: Date,
+  },
   hasTwoFactor: { type: Boolean, default: false },
   otpSecret: { type: String, select: false },
   otpCounter: { type: Number, select: false },

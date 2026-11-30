@@ -93,8 +93,36 @@ exports.confirm = async (req, res) => {
       error: e.message,
     });
   }
+  await flagRisk(req.user, booking).catch((e) =>
+    console.log(JSON.stringify({ event: 'risk_error', message: e.message }))
+  );
   res.redirect(303, '/bookings/' + booking.id);
 };
+async function flagRisk(user, booking) {
+  const { score, needsReview } = require('../lib/risk');
+  const { RiskFlag } = require('../models/trust');
+  const since = (ms) => require('mongoose').Types.ObjectId.createFromTime(Math.floor((Date.now() - ms) / 1000));
+  const day = since(86400000);
+  const week = since(7 * 86400000);
+  const [bookingsLastDay, failedPayments] = await Promise.all([
+    Booking.countDocuments({ userId: user._id, _id: { $gte: day } }),
+    Booking.countDocuments({ userId: user._id, status: 'expired', _id: { $gte: week } }),
+  ]);
+  const result = score({
+    accountAgeDays: (Date.now() - user._id.getTimestamp().getTime()) / 86400000,
+    totalMinor: booking.snapshot?.totalMinor || 0,
+    bookingsLastDay,
+    failedPayments,
+    identity: require('../lib/identity').status(user),
+  });
+  if (needsReview(result))
+    await RiskFlag.updateOne(
+      { bookingId: booking._id },
+      { $setOnInsert: { userId: user._id, score: result.score, reasons: result.reasons } },
+      { upsert: true }
+    );
+}
+exports.flagRisk = flagRisk;
 exports.history = async (req, res) => {
   const page = integer(req.query.page || 1, 1, 10000);
   const query = { userId: req.user._id };

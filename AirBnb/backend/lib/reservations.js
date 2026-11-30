@@ -86,6 +86,7 @@ async function confirm(user, input, secret) {
         user,
         session
       );
+      require('./identity').assertCanBook(user, result.snapshot.totalMinor);
       const needsPayment =
         !home.isDemo && require('./payments').enabled() && result.snapshot.totalMinor > 0;
       requireThat(

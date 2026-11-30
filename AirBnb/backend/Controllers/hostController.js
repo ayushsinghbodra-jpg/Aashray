@@ -155,10 +155,11 @@ exports.save = async (req, res) => {
     ['draft', 'published'].includes(b.status),
     'Choose draft or published.'
   );
+  if (b.status === 'published') require('../lib/identity').assertCanHost(req.user);
   const data = {
     ...require('../lib/discovery').listingDetails(b),
     houseName: field(b.houseName, 120),
-    description: field(b.description || '', 3000, false),
+    description: require('../lib/moderation').enforce(field(b.description || '', 3000, false)),
     location: field(b.location, 160),
     capacity: integer(b.capacity, 1, 50),
     nightlyMinor,

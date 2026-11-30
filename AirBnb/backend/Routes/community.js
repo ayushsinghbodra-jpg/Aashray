@@ -32,6 +32,7 @@ async function send(thread, user, text, session) {
       ),
     'Keep contact details in Aashray until the reservation is confirmed.'
   );
+  require('../lib/moderation').enforce(text, { allow: booked ? ['email', 'phone', 'link'] : [] });
   const [message] = await Message.create(
     [{ threadId: thread._id, author: user._id, text }],
     { session }

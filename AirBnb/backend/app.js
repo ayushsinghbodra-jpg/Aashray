@@ -291,6 +291,7 @@ function createApp(store) {
   app.use('/', require('./Routes/settings'));
   app.use('/', require('./Routes/community'));
   app.use('/', require('./Routes/wishlists').router);
+  app.use('/', require('./Routes/trust'));
   app.use('/', require('./Routes/storeRouter'));
   app.use('/auth', require('./Routes/authRouter'));
   app.use('/host', require('./Routes/hostRouter'));

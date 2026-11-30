@@ -50,6 +50,8 @@ module.exports = {
         userId: oid,
         homeId: oid,
         message: String,
+        targetKind: { type: String, enum: ['message', 'review', 'listing'] },
+        targetId: oid,
         status: { type: String, default: 'open' },
       },
       { timestamps: true }
