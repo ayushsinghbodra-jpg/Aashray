@@ -111,5 +111,6 @@ schema.index(
 );
 schema.index({ status: 1, holdUntil: 1 });
 schema.index({ userId: 1, _id: -1 });
+schema.index({ homeId: 1, status: 1, bookingDate: -1 });
 schema.index({ hostId: 1, checkInDate: 1 });
 module.exports = model('Booking', schema);

@@ -22,4 +22,4 @@ ENV RELEASE_ID=$RELEASE_ID
 ENV NODE_ENV=production
 USER node
 EXPOSE 3000
-CMD ["node","app.js"]
+CMD ["node","cluster.js"]

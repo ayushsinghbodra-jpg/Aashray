@@ -43,6 +43,7 @@ function createApp(store) {
     frontend = path.join(__dirname, '../frontend');
   app.locals.locale = 'en';
   app.locals.t = (label) => label;
+  app.locals.assetV = process.env.RELEASE_ID || 'development';
   app.locals.discovery = require('./lib/discovery');
   const production = process.env.NODE_ENV === 'production';
   app.disable('x-powered-by');
@@ -190,26 +191,46 @@ function createApp(store) {
           '</urlset>'
       );
   });
-  app.use('/leaflet', express.static(path.dirname(require.resolve('leaflet'))));
+  app.use(require('compression')());
+  // Static assets are referenced as /file?v=<release>; a matching version may be cached forever.
+  const release = process.env.RELEASE_ID || 'development';
+  const assetHeaders = (req, res) =>
+    res.set(
+      'Cache-Control',
+      req.query.v === release && release !== 'development'
+        ? 'public, max-age=31536000, immutable'
+        : 'public, max-age=300, stale-while-revalidate=86400'
+    );
+  const sendAsset = (file) => (req, res) => {
+    assetHeaders(req, res);
+    res.sendFile(path.join(frontend, file));
+  };
+  const staticOptions = {
+    setHeaders: (res, file) =>
+      res.set(
+        'Cache-Control',
+        res.req.query.v === release && release !== 'development'
+          ? 'public, max-age=31536000, immutable'
+          : /\.(woff2|jpg|jpeg|png|webp|svg)$/.test(file)
+            ? 'public, max-age=604800'
+            : 'public, max-age=300, stale-while-revalidate=86400'
+      ),
+  };
+  app.use(
+    '/leaflet',
+    express.static(path.dirname(require.resolve('leaflet')), { maxAge: '7d' })
+  );
   app.get('/design-system', (req, res) =>
     res.render('components', { user: null, csrf: '' })
   );
   app.get('/offline-worker.js', (req, res) =>
     res.sendFile(path.join(frontend, 'public/design/offline-worker.js'))
   );
-  app.use('/design', express.static(path.join(frontend, 'public/design')));
-  app.get('/discovery.js', (req, res) =>
-    res.sendFile(path.join(frontend, 'public/discovery.js'))
-  );
-  app.get('/map.css', (req, res) =>
-    res.sendFile(path.join(frontend, 'public/map.css'))
-  );
-  app.get('/gallery.js', (req, res) =>
-    res.sendFile(path.join(frontend, 'public/gallery.js'))
-  );
-  app.get('/output.css', (req, res) =>
-    res.sendFile(path.join(frontend, 'public/output.css'))
-  );
+  app.use('/design', express.static(path.join(frontend, 'public/design'), staticOptions));
+  app.get('/discovery.js', sendAsset('public/discovery.js'));
+  app.get('/map.css', sendAsset('public/map.css'));
+  app.get('/gallery.js', sendAsset('public/gallery.js'));
+  app.get('/output.css', sendAsset('public/output.css'));
   app.use(
     express.urlencoded({ extended: false, limit: '32kb', parameterLimit: 30 })
   );
@@ -402,6 +423,10 @@ async function start() {
     serverSelectionTimeoutMS: 5000,
     autoIndex: false,
   });
+  await require('./lib/redis').connect();
+  // Models disable autoIndex; this makes index changes in a release take effect (idempotent).
+  if (process.env.ENSURE_INDEXES === 'true')
+    await Promise.all(Object.values(mongoose.models).map((m) => m.createIndexes()));
   const db = mongoose.connection.db;
   const hello = await db.admin().command({ hello: 1 });
   if (!hello.setName && hello.msg !== 'isdbgrid')
@@ -433,7 +458,12 @@ async function start() {
   const server = app.listen(process.env.PORT || 3000, () =>
     console.log('Aashray is ready at ' + origin.origin)
   );
-  if (process.env.WS_ENABLED !== 'false')
+  const redisOn = Boolean(require('./lib/redis').get());
+  // WebSocket rooms live in one process: with several workers they need Redis fan-out.
+  const clustered = Number(process.env.WEB_CONCURRENCY || 1) > 1;
+  const wsOn = process.env.WS_ENABLED !== 'false' && (!clustered || redisOn);
+  const busSub = wsOn && redisOn ? await require('./lib/bus').start() : null;
+  if (wsOn)
     require('./lib/realtime').attach(
       server,
       require('./lib/chat').deps({
@@ -443,7 +473,9 @@ async function start() {
       })
     );
   let running = null;
+  // WORKER_INLINE=false lets web-only processes skip the job loop (cluster.js runs it in one worker).
   const timer = setInterval(() => {
+    if (process.env.WORKER_INLINE === 'false') return;
     if (!running)
       running = jobs
         .tick()
@@ -457,6 +489,8 @@ async function start() {
     server.close(async () => {
       await running;
       await store.client.close();
+      if (busSub) await busSub.quit().catch(() => {});
+      await require('./lib/redis').close();
       await mongoose.disconnect();
       process.exit(0);
     });
@@ -465,8 +499,8 @@ async function start() {
   process.once('SIGTERM', shutdown);
   process.once('SIGINT', shutdown);
 }
-if (require.main === module)
-  start().catch((e) => {
+function run() {
+  return start().catch((e) => {
     console.error(
       e.message.startsWith('Missing configuration:')
         ? e.message
@@ -474,4 +508,6 @@ if (require.main === module)
     );
     process.exit(1);
   });
-module.exports = { createApp };
+}
+if (require.main === module) run();
+module.exports = { createApp, run };

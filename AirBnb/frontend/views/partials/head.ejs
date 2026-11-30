@@ -6,4 +6,4 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title><%= pageTitle %> · Aashray</title>
     <meta name="description" content="Explore homes, check available dates and reserve your stay with clear prices in INR.">
-    <link rel="stylesheet" href="/output.css" /><link rel="stylesheet" href="/design/stays.css"><script defer src="/design/stays.js"></script>
+    <% const v = typeof assetV === 'string' ? assetV : 'development'; %><link rel="stylesheet" href="/output.css?v=<%= v %>" /><link rel="stylesheet" href="/design/stays.css?v=<%= v %>"><script defer src="/design/stays.js?v=<%= v %>"></script>

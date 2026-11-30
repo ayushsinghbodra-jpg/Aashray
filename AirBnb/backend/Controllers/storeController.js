@@ -145,11 +145,12 @@ exports.catalog = async (req, res) => {
     ]).collation({ locale: 'en', strength: 2 });
     return res.json({ total: result?.total || 0 });
   }
+  const searchProvider = require('../lib/search-provider').provider();
+  if (input.sort === 'best') pipe.push(...searchProvider.rankStage(input));
   pipe.push({ $sort: sort }, { $skip: (page - 1) * 20 }, { $limit: 21 });
-  const rows = await Home.aggregate(pipe).collation({
-    locale: 'en',
-    strength: 2,
-  });
+  const rows = await Home.aggregate(pipe)
+    .collation({ locale: 'en', strength: 2 })
+    .read(searchProvider.readPreference);
   const search = new URLSearchParams();
   for (const name of [
     'location',
@@ -188,10 +189,12 @@ exports.catalog = async (req, res) => {
         .select('houseName')
         .lean()
     : [];
-  const histogram = await Home.aggregate([
-    { $match: { status: 'published' } },
-    { $bucketAuto: { groupBy: '$nightlyMinor', buckets: 8 } },
-  ]);
+  const histogram = await require('../lib/cache').wrap('catalogue', 'histogram', 60, () =>
+    Home.aggregate([
+      { $match: { status: 'published' } },
+      { $bucketAuto: { groupBy: '$nightlyMinor', buckets: 8 } },
+    ]).read(searchProvider.readPreference)
+  );
   const listings = rows.slice(0, 20).map((home) => {
     const params = new URLSearchParams();
     if (home.matchedRange) {
@@ -358,7 +361,7 @@ exports.favourite = async (req, res) => {
 exports.locations = async (req, res) => {
   const prefix = field(req.query.q || '', 80, false);
   if (prefix.length < 2) return res.json([]);
-  const rows = await Home.aggregate([
+  const rows = await require('../lib/cache').wrap('catalogue', 'loc:' + prefix.toLowerCase(), 120, () => Home.aggregate([
     {
       $match: {
         status: 'published',
@@ -371,6 +374,6 @@ exports.locations = async (req, res) => {
     { $group: { _id: '$location' } },
     { $sort: { _id: 1 } },
     { $limit: 8 },
-  ]);
+  ]));
   res.json(rows.map((row) => row._id));
 };

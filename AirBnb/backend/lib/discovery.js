@@ -167,7 +167,9 @@ function applyFilters(filter, input) {
     'price-high',
     'distance',
     'rating',
+    'best',
   ]);
+  if (sort === 'best') return { rankScore: -1, _id: -1 };
   if (sort === 'rating') return { reviewAverage: -1, _id: -1 };
   if (sort === 'distance') return { distanceMetres: 1, _id: -1 };
   return sort === 'newest'

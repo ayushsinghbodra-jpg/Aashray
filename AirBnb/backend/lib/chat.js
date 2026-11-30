@@ -2,6 +2,7 @@
 const { Thread, Message } = require('../models/community');
 const User = require('../models/user');
 const { hub } = require('./realtime');
+const bus = require('./bus');
 const members = (id) => ({ $or: [{ guestId: id }, { hostId: id }] });
 const sideOf = (thread, user) => (String(thread.hostId) === String(user._id) ? 'host' : 'guest');
 async function mine(user, threadId) {
@@ -10,7 +11,7 @@ async function mine(user, threadId) {
 // Called after a message transaction commits (REST form post stays the write path).
 async function announceMessage(thread) {
   const latest = await Message.findOne({ threadId: thread._id }).sort({ _id: -1 }).select('_id');
-  hub.publish(String(thread._id), { latest: latest?.id, typing: false });
+  bus.publish(String(thread._id), { latest: latest?.id, typing: false });
 }
 function deps({ store, secret, origin }) {
   return {
@@ -32,7 +33,7 @@ function deps({ store, secret, origin }) {
         { _id: thread._id },
         { $set: { [sideOf(thread, user) + 'Typing']: new Date(Date.now() + 6000) } }
       );
-      hub.publish(threadId, { typing: true }, ws);
+      bus.publish(threadId, { typing: true }, ws);
     },
     async onRead(user, threadId, messageId, ws) {
       const thread = await mine(user, threadId);
@@ -42,7 +43,9 @@ function deps({ store, secret, origin }) {
         { _id: thread._id, $or: [{ [key]: null }, { [key]: { $lt: messageId } }] },
         { $set: { [key]: messageId } }
       );
-      if (done.modifiedCount) hub.publish(threadId, { read: messageId }, ws);
+      if (done.modifiedCount) {
+        bus.publish(threadId, { read: messageId }, ws);
+      }
     },
   };
 }

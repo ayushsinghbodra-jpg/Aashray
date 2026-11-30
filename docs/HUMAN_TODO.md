@@ -26,3 +26,10 @@ Updated after Phase 1 (secrets and hygiene). Nothing below can be done by code.
 - **WebSockets:** on by default, single process only. Render free tier supports them but sleeps after ~15 min idle, which drops sockets (clients reconnect or fall back to SSE). Running more than one instance needs a shared pub/sub (Redis), planned for Phase 6.
 - **Translations:** Hindi and Telugu strings were written by the assistant, not a native speaker. Have someone fluent review `AirBnb/backend/locales/{hi,te}.json` before launch.
 - **iCal sync:** the host URL must be public https. Platform calendars that require login will fail and, after 3 failures, notify the host.
+
+## Scale (Phase 6)
+- **Existing databases:** new indexes only appear after `node scripts/migrate.js --apply` or one start with `ENSURE_INDEXES=true`. On a large collection, build them off-peak.
+- **Redis is optional.** Free hosted options exist (Upstash, Render Key Value free). Set `REDIS_URL` to share rate limits, cache invalidation and WebSocket fan-out across workers.
+- **More than one worker (`WEB_CONCURRENCY>1`) without Redis** disables WebSockets (clients fall back to SSE). Free Render instances have a single small CPU, so keep the default of 1 there.
+- **Read replicas:** only meaningful on a multi-member Atlas cluster (not M0). Leave `SEARCH_READ_PREFERENCE=primary` until you have one.
+- **OpenSearch/Meilisearch** adapter was intentionally not built.
