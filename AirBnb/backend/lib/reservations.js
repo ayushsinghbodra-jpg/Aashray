@@ -76,7 +76,6 @@ async function confirm(user, input, secret) {
         { returnDocument: 'after', session }
       );
       requireThat(home, 'Listing is unavailable.', 404);
-      requireThat(!home.isDemo, 'Demo homes offer price previews only.', 403);
       requireThat(
         !home.hostId.equals(user._id),
         'Choose a different host’s listing.'
@@ -88,7 +87,7 @@ async function confirm(user, input, secret) {
         session
       );
       const needsPayment =
-        require('./payments').enabled() && result.snapshot.totalMinor > 0;
+        !home.isDemo && require('./payments').enabled() && result.snapshot.totalMinor > 0;
       requireThat(
         equal(signature(home, user, input, result, secret), input.signature),
         'Your quote changed. Review the current price and confirm again.',

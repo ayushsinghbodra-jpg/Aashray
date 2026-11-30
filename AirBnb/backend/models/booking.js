@@ -67,6 +67,7 @@ const schema = new Schema({
   requiresPayment: Boolean,
   paymentId: String,
   snapshot: {
+    isDemo: Boolean,
     bookingMode: String,
     houseName: { type: String, required: true },
     location: { type: String, required: true },

@@ -123,3 +123,17 @@ test('booking history offers cancellation only while the policy permits it', asy
   booking.snapshot.cancelBeforeDay = '2000-01-01';
   assert.doesNotMatch(await renderBookings(), /Cancel this reservation/);
 });
+
+test('demo confirmation supports a supplied QR, missing image and cancellation', async () => {
+  const booking = {
+    id: 'demo', status: 'confirmed', checkInDate: new Date('2090-01-01'),
+    checkOutDate: new Date('2090-01-03'), numberOfGuests: 1,
+    snapshot: { ...home, isDemo: true, totalMinor: 10000, cancelBeforeDay: '2090-01-01' },
+  };
+  const page = (showPaymentQr) => render('store/bookings', { bookings: [booking], showPaymentQr });
+  assert.match(await page(false), /QR image hasn’t been added/);
+  assert.doesNotMatch(await page(false), /src="\/design\/payment-qr.png"/);
+  assert.match(await page(true), /src="\/design\/payment-qr.png"/);
+  booking.status = 'cancelled';
+  assert.doesNotMatch(await page(true), /View payment QR/);
+});

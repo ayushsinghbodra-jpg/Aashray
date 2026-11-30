@@ -138,3 +138,9 @@ A local real-provider check passed Cloudinary gallery create, append, replace, C
 The coral redesign includes filter counts, booking status labels and countdowns, distinct calendar states, a host Today panel, and profile recognition based on completed stays. Screenshot fixtures use simulated payments. The ordinary deployment uses reservation-only checkout.
 
 The site-wide white and crimson theme includes natural-colour photography, six expandable trip ideas and reduced-motion support. Browser coverage includes search, guest, host, operator and offline screens at 375, 768 and 1280 pixels.
+
+### Reservation and QR demonstration
+
+The six fictional homes support signed quotes, confirmed reservations and cancellation. A demo reservation skips the gateway even on a test-payment server. Its confirmation panel can display an operator-supplied PNG. Scanning the image has no effect on payment status.
+
+A separate Razorpay sandbox run authenticated, opened hosted checkout, captured INR 100 and confirmed the booking through the signed webhook. Cancellation released the night. The refund API returned HTTP 400 and the last provider check showed zero refunded. End-to-end provider refund acceptance remains open.

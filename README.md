@@ -71,6 +71,6 @@ The guest catalogue is at `/homes`. Host pricing is available from the dashboard
 
 ### Demo catalogue
 
-From `AirBnb/backend`, run `node scripts/seed-demo.js` with the intended replica-set database configured in `MONGODB_URI`. This creates six fictional host accounts and six published demo homes with generated illustrations. Re-running the seed preserves existing edits. Guests can browse, compare and preview a price. Demo homes cannot issue reservations or collect payments.
+From `AirBnb/backend`, run `node scripts/seed-demo.js` with the intended replica-set database configured in `MONGODB_URI`. This creates six fictional host accounts and six published demo homes with generated illustrations. Re-running the seed preserves existing edits. Guests can quote, confirm and cancel demo reservations. Demo homes never start a gateway payment. Place the supplied PNG at `AirBnb/frontend/public/design/payment-qr.png` to enable the display-only QR panel on confirmed, unpaid reservations.
 
 The built-in image generator supplied the [six demo photos](AirBnb/frontend/public/design/demo). The prompts requested natural-light exterior photographs of a Goan yellow courtyard cottage with palms, a Jaipur sandstone courtyard house, a Munnar tea-garden cabin, a Kochi tiled-roof cottage, a Mysuru garden bungalow and a Puducherry townhouse with blue shutters.
