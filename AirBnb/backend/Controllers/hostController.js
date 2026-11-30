@@ -136,6 +136,10 @@ exports.dashboard = async (req, res) => {
     stats: stats[0],
   });
 };
+function gstState(value) {
+  requireThat(require('../lib/gst').STATES.includes(value), 'Choose a valid state.');
+  return value;
+}
 exports.save = async (req, res) => {
   const b = req.body;
   const nightly = field(b.price, 12);
@@ -161,6 +165,7 @@ exports.save = async (req, res) => {
     houseName: field(b.houseName, 120),
     description: require('../lib/moderation').enforce(field(b.description || '', 3000, false)),
     location: field(b.location, 160),
+    ...('gstState' in b ? { gstState: b.gstState ? gstState(b.gstState) : null } : {}),
     capacity: integer(b.capacity, 1, 50),
     nightlyMinor,
     currency: 'INR',

@@ -77,6 +77,7 @@ const schema = new Schema(
     },
     revision: { type: Number, default: 0 },
     inventoryRevision: { type: Number, default: 0 },
+    gstState: { type: String, enum: require('../lib/gst').STATES },
     icalUrl: String,
     icalSync: { failures: Number, lastAt: Date, lastError: String, nextAt: Date },
     photos: [

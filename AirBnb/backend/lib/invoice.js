@@ -24,7 +24,7 @@ function sendInvoice(booking, res, env = process.env) {
     .fillColor('black').moveDown().fontSize(11);
   doc.text('Invoice no: ' + invoiceNumber(booking));
   doc.text('Supplier GSTIN: ' + (env.STAYS_GSTIN || 'not configured'));
-  doc.text('Place of supply: ' + (s.location || 'n/a')).moveDown();
+  doc.text('Place of supply: ' + (s.location || 'n/a') + (s.gstState ? ' (' + s.gstState + ')' : '')).moveDown();
   doc.text(s.houseName).text(
     booking.checkInDate.toISOString().slice(0, 10) + ' to ' + booking.checkOutDate.toISOString().slice(0, 10)
   ).moveDown();

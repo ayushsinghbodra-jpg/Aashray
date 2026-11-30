@@ -15,7 +15,13 @@ const counts = new Map([
   ['booking_303', 0],
   ['booking_409', 0],
   ['slow_requests', 0],
+  ['http_500', 0],
 ]);
+// Route pattern (never the raw URL, which can carry tokens or search terms).
+function routeOf(req) {
+  const p = req.route?.path;
+  return String(Array.isArray(p) ? p[0] : p || req.baseUrl || 'unmatched');
+}
 function record(key) {
   counts.set(key, (counts.get(key) || 0) + 1);
 }
@@ -43,6 +49,7 @@ function createApp(store) {
     frontend = path.join(__dirname, '../frontend');
   app.locals.locale = 'en';
   app.locals.t = (label) => label;
+  app.locals.gstStates = require('./lib/gst').STATES;
   app.locals.assetV = process.env.RELEASE_ID || 'development';
   app.locals.discovery = require('./lib/discovery');
   const production = process.env.NODE_ENV === 'production';
@@ -70,15 +77,14 @@ function createApp(store) {
     res.on('finish', () => {
       record('http_' + res.statusCode);
       if (Date.now() - start > 1000) record('slow_requests');
-      console.log(
-        JSON.stringify({
-          event: 'http',
-          requestId: req.requestId,
-          method: req.method,
-          status: res.statusCode,
-          ms: Date.now() - start,
-        })
-      );
+      require('./lib/log').log.info('http', {
+        requestId: req.requestId,
+        method: req.method,
+        path: routeOf(req),
+        status: res.statusCode,
+        ms: Date.now() - start,
+        ...(req.user ? { user: String(req.user._id) } : {}),
+      });
       if (req.method === 'POST' && req.path === '/book')
         record('booking_' + res.statusCode);
     });
@@ -270,9 +276,15 @@ function createApp(store) {
     if (req.method === 'GET' && supported.includes(req.query.lang))
       req.session.language = req.query.lang;
     const locale = req.session.language || 'en';
+    const fx = require('./lib/fx');
+    const fxCurrency = fx.choose(req.session.currency);
+    const fxTable = fxCurrency === 'INR' ? {} : await fx.rates();
     Object.assign(res.locals, {
       locale,
       t: (label) => translate(locale, label),
+      currency: fxCurrency,
+      fxCurrencies: require('./lib/fx').SUPPORTED,
+      approx: (minor) => require('./lib/fx').approx(minor, fxCurrency, fxTable),
       user: req.user,
       isLoggedIn: Boolean(req.user),
       userType: req.user?.userType,
@@ -318,6 +330,11 @@ function createApp(store) {
   app.use('/', require('./Routes/storeRouter'));
   app.use('/auth', require('./Routes/authRouter'));
   app.use('/host', require('./Routes/hostRouter'));
+  app.get('/currency', (req, res) => {
+    const fx = require('./lib/fx');
+    if (fx.SUPPORTED.includes(req.query.code)) req.session.currency = req.query.code;
+    res.redirect(303, /^\/(?![\/\\])/.test(req.query.next || '') ? req.query.next : '/homes');
+  });
   app.get('/account', authenticated, (req, res) => res.render('account'));
   app.get('/terms', (req, res) => res.render('terms'));
   app.post(
@@ -366,14 +383,18 @@ function createApp(store) {
             : err instanceof require('./lib/domain').Problem
               ? err.message
               : 'Unable to complete this request.';
-    console.error(
-      JSON.stringify({
-        event: 'request_error',
+    require('./lib/log').log.error('request_error', {
+      requestId: req.requestId,
+      status,
+      type: err.name,
+      path: routeOf(req),
+    });
+    if (!(status >= 400 && status < 500))
+      require('./lib/monitoring').capture(err, {
         requestId: req.requestId,
+        route: routeOf(req),
         status,
-        type: err.name,
-      })
-    );
+      });
     res
       .status(status >= 400 && status <= 599 ? status : 500)
       .render('message', {
@@ -405,6 +426,7 @@ async function start() {
   }
   if (process.env.SESSION_SECRET.length < 32)
     throw Error('SESSION_SECRET must contain at least 32 characters');
+  require('./lib/gst').parse(); // fail fast on a bad STAYS_GST_CONFIG
   const origin = new URL(process.env.PUBLIC_ORIGIN);
   if (
     origin.origin !== process.env.PUBLIC_ORIGIN ||

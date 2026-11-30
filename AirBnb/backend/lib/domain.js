@@ -123,7 +123,9 @@ function quote(home, input) {
   }
   const taxableMinor =
     subtotalMinor - discountMinor - promoMinor + cleaningMinor + serviceMinor;
-  const gstBps = integer(process.env.STAYS_GST_BPS || 0, 0, 10000);
+  const gstBps =
+    require('./gst').bpsFor({ nightlyMinor: home.nightlyMinor, state: home.gstState }) ??
+    integer(process.env.STAYS_GST_BPS || 0, 0, 10000);
   const policyDays = { flexible: 0, moderate: 5, strict: 14 }[
     home.cancellationPolicy || 'flexible'
   ];
@@ -153,6 +155,7 @@ function quote(home, input) {
       serviceMinor,
       discountMinor,
       gstBps,
+      ...(home.gstState ? { gstState: home.gstState } : {}),
       gstMinor,
       totalMinor: taxableMinor + gstMinor,
       currency: home.currency,

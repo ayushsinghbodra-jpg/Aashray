@@ -1,6 +1,34 @@
 # Aashray
 A server-rendered vacation rental application. Hosts publish individual homes, set capacity and block nights. Guests can search by town, dates and party size, review an INR quote, reserve a home and cancel before local check-in. Reservation-only mode arranges payment with the host. Optional Razorpay test checkout adds timed holds and provider reconciliation. Each receipt retains the agreed listing details, total and cancellation policy.
 
+## Status
+
+Honest summary of what exists. **Verified** means a test or command run proved it in this repository; **Stubbed** means the interface exists but no real provider is behind it; **Needs you** means only an account owner can do it. Test counts are for `npm test` (unit); integration tests need a replica set, Python Playwright and Chromium and run in CI.
+
+| Area | State | Notes |
+|---|---|---|
+| Reservations, inventory, receipts, cancellation | Verified | Unique home/night index, transactions, idempotent retries |
+| Search, filters, map, ranking (`sort=best`) | Verified | Indexes checked with `explain()`; ranking parity tested against MongoDB |
+| Security basics (CSRF, CSP, rate limits, injection guard, IDOR scoping) | Verified | Unit tests; ZAP baseline workflow exists but has never run |
+| Payments | Stubbed | `PAYMENT_MODE=reservation` (default) collects nothing; Razorpay test adapter is dormant and its refund path never completed in the sandbox |
+| Payouts, refunds, wallet, gift cards | Stubbed | Internal ledger only. UI says "Demo mode: no real money moves" |
+| GST invoice PDF, per-state/slab GST config | Verified (format) / Needs you (rates) | Invoice is labelled demo. Rates are your tax adviser's decision |
+| Multi-currency | Verified (display only) | Approximate conversion shown; settlement and receipts stay INR |
+| Identity verification | Stubbed | Manual operator approval. No DigiLocker/Digio adapter |
+| Risk scoring, moderation, reports, disputes | Verified (rules) | Needs a human to work the admin queues. Geo/device risk signals are not collected |
+| WebSocket chat, typing, read receipts | Verified (protocol) | Falls back to SSE. Image attachments not built |
+| Web Push | Verified (logic) / Needs you (keys) | Off until VAPID keys are set. Not tested on a physical phone |
+| iCal export and scheduled import | Verified (logic) | Public https URLs only; DNS-rebinding window noted in HUMAN_TODO |
+| Localization | Partial | Hindi/Telugu for navigation, footer and new trust/push labels; machine-written, needs native review. Most page copy is English-only |
+| Cluster, optional Redis, caching, asset caching | Verified | Redis, fan-out and rate limits tested against a real Redis; load results in `docs/load-results.md` |
+| Search backend | Mongo only | OpenSearch/Meilisearch adapter deliberately not built |
+| Structured logs, Sentry, alert channels, runbooks | Verified (config) | Alertmanager config validated with `amtool`; Sentry and alert delivery never exercised against real accounts |
+| Post-deploy smoke test | Verified locally | Passed end to end (signup to booking and cancel) against a disposable local stack; never run against a public URL |
+| Public deployment, HTTPS, domain, email sender domain | Needs you | See `docs/HUMAN_TODO.md` |
+| Real payments, KYC, payouts, legal review | Needs you | Out of scope for this repository |
+
+Not a competitor to a large marketplace: supply, trust data and ranking quality come from users. See `docs/HUMAN_TODO.md`, `docs/load-results.md` and `docs/runbooks/`.
+
 ## Local start
 
 Use Node 22, npm, ImageMagick with the `convert` command, and a MongoDB replica set. Run these commands from the repository root.
