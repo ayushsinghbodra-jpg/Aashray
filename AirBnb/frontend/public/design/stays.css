@@ -684,3 +684,7 @@ meter::-moz-meter-bar { background:var(--brand); }
   input:is([type=checkbox],[type=radio]):checked { animation:selection-pop .23s ease; }
   @keyframes selection-pop { 50% {transform:scale(1.12)} }
 }
+
+.demo-payment { display:flex; flex-wrap:wrap; align-items:center; gap:1rem; margin-block:1rem; padding:1rem; background:var(--sand); border-radius:var(--card); }
+.demo-payment img { width:9rem; height:auto; border-radius:var(--control); }
+.demo-payment figcaption { flex:1 1 14rem; }

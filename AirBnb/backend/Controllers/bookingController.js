@@ -1,5 +1,3 @@
-const { existsSync } = require('node:fs');
-const path = require('node:path');
 const { randomUUID } = require('node:crypto');
 const Home = require('../models/home');
 const Booking = require('../models/booking');
@@ -148,9 +146,6 @@ exports.history = async (req, res) => {
     page,
     tab,
     detail: Boolean(req.params.id),
-    showPaymentQr: existsSync(
-      path.join(__dirname, '../../frontend/public/design/payment-qr.png')
-    ),
   });
 };
 exports.cancel = async (req, res) => {

@@ -124,16 +124,30 @@ test('booking history offers cancellation only while the policy permits it', asy
   assert.doesNotMatch(await renderBookings(), /Cancel this reservation/);
 });
 
-test('demo confirmation supports a supplied QR, missing image and cancellation', async () => {
+test('demo booking displays the payment meme only while confirmed', async () => {
   const booking = {
     id: 'demo', status: 'confirmed', checkInDate: new Date('2090-01-01'),
     checkOutDate: new Date('2090-01-03'), numberOfGuests: 1,
     snapshot: { ...home, isDemo: true, totalMinor: 10000, cancelBeforeDay: '2090-01-01' },
   };
-  const page = (showPaymentQr) => render('store/bookings', { bookings: [booking], showPaymentQr });
-  assert.match(await page(false), /QR image hasn’t been added/);
-  assert.doesNotMatch(await page(false), /src="\/design\/payment-qr.png"/);
-  assert.match(await page(true), /src="\/design\/payment-qr.png"/);
+  const page = () => render('store/bookings', { bookings: [booking] });
+  assert.match(await page(), /honey-wallet.jpg/);
+  assert.match(await page(), /for testing only/);
   booking.status = 'cancelled';
-  assert.doesNotMatch(await page(true), /View payment QR/);
+  assert.doesNotMatch(await page(), /honey-wallet.jpg/);
+  booking.status = 'confirmed';
+  booking.snapshot.isDemo = false;
+  assert.doesNotMatch(await page(), /honey-wallet.jpg/);
+});
+
+test('demo checkout explains the free booking before confirmation', async () => {
+  const html = await render('store/reserve', {
+    home: { ...home, isDemo: true }, input: { checkInDate: '2090-03-01', checkOutDate: '2090-03-03' },
+    result: { days: ['a', 'b'], guests: 1, snapshot: { totalMinor: 25100, policy: 'Demo reservation only.' } },
+    requestKey: 'demo', signature: 'signed',
+  });
+  assert.match(html, /Confirm free demo booking/);
+  assert.match(html, /honey-wallet.jpg/);
+  assert.match(html, /for testing only/);
+  assert.doesNotMatch(html, /Apply available test gift balance|View payment QR/);
 });

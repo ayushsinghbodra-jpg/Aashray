@@ -42,7 +42,7 @@ async function claim(userId, code) {
 }
 async function tripQuote(home, input, user, session) {
   const result = require('./domain').quote(home, input);
-  if (input.useCredit === '1') {
+  if (!home.isDemo && input.useCredit === '1') {
     const wallet = await Wallet.findById(user._id).session(session || null);
     const amount = Math.min(result.snapshot.totalMinor, wallet?.balance || 0);
     if (amount) {
