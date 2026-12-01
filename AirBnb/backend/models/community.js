@@ -15,7 +15,7 @@ const thread = new Schema(
 );
 thread.index({ homeId: 1, guestId: 1, hostId: 1 }, { unique: true });
 const message = new Schema(
-  { threadId: oid, author: oid, text: String },
+  { threadId: oid, author: oid, text: String, image: { url: String, public_id: String } },
   { timestamps: true }
 );
 message.index({ threadId: 1, _id: -1 });

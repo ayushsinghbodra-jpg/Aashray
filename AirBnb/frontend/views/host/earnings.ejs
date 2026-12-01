@@ -1,4 +1,6 @@
-<%- include('../partials/start',{pageTitle:'Host earnings'}) %><h1>Earnings and payouts</h1><p>Test ledger for completed paid stays. Bank transfers are disabled.</p>
+<%- include('../partials/start',{pageTitle:'Host earnings'}) %><h1>Earnings and payouts</h1><p>Test ledger for completed paid stays. Bank transfers are disabled: payouts are scheduled 24 hours after check-in and recorded here only.</p>
+<% for(const t of totals){ %><p><strong><%= t._id %></strong>: <%= money(t.amount) %> across <%= t.count %> stays</p><% } %>
+<p>Payout destination: <% if(bank){ %><%= bank.holder %> · <%= bank.ifsc %> · ••••<%= bank.last4 %> <a href="/host/bank">Change</a><% }else{ %>not set. <a href="/host/bank">Add bank details</a><% } %> · <a href="/host/earnings.csv">Download CSV</a></p>
 <% if(!rows.length){ %><p>No payouts on this page.</p><% } %>
-<% for(const row of rows){ %><article><h2><%= row.snapshot.houseName %></h2><p><%= money(row.payout.amount) %> · <%= row.payout.status %> · <%= row.id %></p></article><% } %>
+<% for(const row of rows){ %><article><h2><%= row.snapshot.houseName %></h2><p><%= money(row.payout.amount) %> · <%= row.payout.status %> · due <%= dueAt(row).toISOString().slice(0,10) %> · <%= row.id %></p></article><% } %>
 <%- include('../partials/pages',{more}) %><%- include('../partials/end') %>

@@ -176,10 +176,61 @@ r.get('/earnings', async (req, res) => {
     .sort({ _id: -1 })
     .skip((page - 1) * 20)
     .limit(21);
+  const totals = await require('../models/booking').aggregate([
+    { $match: { hostId: req.user._id, 'payout.status': { $in: ['held', 'simulated'] } } },
+    { $group: { _id: '$payout.status', amount: { $sum: '$payout.amount' }, count: { $sum: 1 } } },
+  ]);
+  const bank = await require('../models/bank').findOne({ hostId: req.user._id }).select('holder ifsc last4');
   res.render('host/earnings', {
     rows: rows.slice(0, 20),
     more: rows.length > 20,
     page,
+    totals,
+    bank,
+    dueAt: require('../lib/payout-provider').dueAt,
   });
+});
+// Full export of this host's payout ledger, host-scoped, as CSV.
+r.get('/earnings.csv', async (req, res) => {
+  const rows = await require('../models/booking')
+    .find({ hostId: req.user._id, 'payout.status': { $in: ['held', 'simulated'] } })
+    .select('snapshot.houseName snapshot.currency checkInDate checkOutDate payout')
+    .sort({ _id: -1 })
+    .limit(5000)
+    .lean();
+  const cell = (v) => {
+    let t = String(v ?? '');
+    if (/^[=+\-@\t\r]/.test(t)) t = "'" + t; // stop spreadsheet formula injection from listing names
+    return '"' + t.replaceAll('"', '""') + '"';
+  };
+  const lines = [['booking', 'listing', 'check_in', 'check_out', 'amount_inr', 'status', 'due'].join(',')].concat(
+    rows.map((b) =>
+      [b._id, b.snapshot?.houseName, b.checkInDate.toISOString().slice(0, 10), b.checkOutDate.toISOString().slice(0, 10), (b.payout.amount / 100).toFixed(2), b.payout.status, require('../lib/payout-provider').dueAt(b).toISOString().slice(0, 10)].map(cell).join(',')
+    )
+  );
+  res.type('text/csv').attachment('aashray-earnings.csv').send(lines.join('\r\n') + '\r\n');
+});
+r.get('/bank', async (req, res) => {
+  res.render('host/bank', { bank: await require('../models/bank').findOne({ hostId: req.user._id }).select('holder ifsc last4'), error: null });
+});
+r.post('/bank', limit('bank', 10, 3600000), async (req, res) => {
+  const pp = require('../lib/payout-provider');
+  const v = pp.validateBank(req.body);
+  await require('../models/bank').updateOne(
+    { hostId: req.user._id },
+    { $set: { holder: v.holder, ifsc: v.ifsc, last4: v.account.slice(-4), accountEnc: require('../lib/secrets').encrypt(v.account, String(req.user._id)) } },
+    { upsert: true }
+  );
+  res.redirect(303, '/host/earnings');
+});
+r.get('/bulk-pricing', async (req, res) => {
+  const homes = await require('../models/home').find({ hostId: req.user._id, status: { $in: ['draft', 'published'] } }).select('houseName location status').sort({ _id: -1 }).limit(50);
+  res.render('host/bulk-pricing', { homes, result: null });
+});
+r.post('/bulk-pricing', limit('bulk-pricing', 20, 3600000), async (req, res) => {
+  const bulk = require('../lib/bulk-pricing');
+  const result = await bulk.apply(req.user._id, bulk.parse(req.body));
+  const homes = await require('../models/home').find({ hostId: req.user._id, status: { $in: ['draft', 'published'] } }).select('houseName location status').sort({ _id: -1 }).limit(50);
+  res.render('host/bulk-pricing', { homes, result });
 });
 module.exports = r;

@@ -1,0 +1,7 @@
+<%- include('partials/start',{pageTitle:'Support request'}) %>
+<a href="/support">All requests</a><h1>Support request</h1>
+<p><strong><%= label[ticket.status] %></strong><% if(ticket.status==='open'&&!ticket.firstResponseAt){ %> · we aim to reply within <%= hours %> hours<% } %><% if(ticket.firstResponseAt){ %> · first reply in <%= respondedIn(ticket) %> h<% } %></p>
+<article><small>You · <%= ticket.createdAt.toISOString().slice(0,16).replace('T',' ') %> UTC</small><p><%= ticket.message %></p></article>
+<% for(const r of ticket.replies){ %><article><small><%= r.by==='staff'?'Support':'You' %> · <%= r.at.toISOString().slice(0,16).replace('T',' ') %> UTC</small><p><%= r.text %></p></article><% } %>
+<% if(ticket.status!=='resolved'){ %><form method="post" action="/support/<%= ticket.id %>/reply"><%- include('partials/csrf') %><label>Reply<textarea name="text" required maxlength="2000"></textarea></label><button>Send reply</button></form><% }else{ %><p>This request is resolved. <a href="/support">Open a new one</a>.</p><% } %>
+<%- include('partials/end') %>

@@ -233,6 +233,17 @@ function createApp(store) {
   app.get('/design-system', (req, res) =>
     res.render('components', { user: null, csrf: '' })
   );
+  app.get('/manifest.webmanifest', (req, res) =>
+    res.type('application/manifest+json').set('Cache-Control', 'public, max-age=3600').json({
+      name: 'Aashray', short_name: 'Aashray', description: 'Find and book homes across India.',
+      start_url: '/homes', scope: '/', display: 'standalone', background_color: '#ffffff', theme_color: '#91132e', lang: 'en',
+      icons: [
+        { src: '/design/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
+        { src: '/design/icons/icon-512.png', sizes: '512x512', type: 'image/png' },
+        { src: '/design/icons/maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+      ],
+    })
+  );
   app.get('/offline-worker.js', (req, res) =>
     res.sendFile(path.join(frontend, 'public/design/offline-worker.js'))
   );
@@ -313,7 +324,7 @@ function createApp(store) {
       if (req.is('multipart/form-data')) {
         requireThat(
           trusted &&
-            /^\/host\/(add-home|edit-home\/[a-f\d]{24})$/.test(req.path),
+            /^\/(host\/(add-home|edit-home\/[a-f\d]{24})|inbox\/[a-f\d]{24})$/.test(req.path),
           'Invalid upload origin or route.',
           403
         );
@@ -330,6 +341,7 @@ function createApp(store) {
   app.use('/', require('./Routes/community'));
   app.use('/', require('./Routes/wishlists').router);
   app.use(require('./lib/device').issue);
+  app.use('/', require('./Routes/support'));
   app.use('/', require('./Routes/trust'));
   app.use('/', require('./Routes/push'));
   app.use('/', require('./Routes/storeRouter'));

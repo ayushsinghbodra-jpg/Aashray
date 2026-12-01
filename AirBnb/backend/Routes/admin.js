@@ -30,6 +30,7 @@ r.get('/', async (req, res) => {
   const risks = await RiskFlag.find({ status: 'queued' }).sort({ score: -1 }).limit(20);
   const pendingIds = await require('../models/user').find({ 'identity.status': 'pending' }).select('firstName email').limit(20);
   const openDisputes = await Dispute.find({ status: { $ne: 'decided' } }).sort({ _id: -1 }).limit(20);
+  const slaOverdue = (id) => reports.some((x) => String(x._id) === String(id) && require('../lib/support').overdue(x));
   let row;
   if (req.query.id) {
     const allowed = {
@@ -54,6 +55,7 @@ r.get('/', async (req, res) => {
   }
   res.render('admin', {
     reports,
+    slaOverdue,
     risks,
     pendingIds,
     openDisputes,
@@ -126,6 +128,20 @@ r.post('/action', limit('admin-action', 25, 60000), async (req, res) => {
     req.body.id,
     req.body.reason
   );
+  res.redirect(303, '/admin');
+});
+r.post('/support/reply', limit('admin-support', 40, 60000), async (req, res) => {
+  const text = field(req.body.text, 2000);
+  const report = await Report.findOneAndUpdate(
+    { _id: req.body.id, status: { $ne: 'resolved' } },
+    { $set: { status: 'answered' }, $push: { replies: { by: 'staff', text, at: new Date() } } },
+    { returnDocument: 'before' }
+  );
+  requireThat(report, 'Request not found or already resolved.', 404);
+  if (!report.firstResponseAt) await Report.updateOne({ _id: report._id, firstResponseAt: null }, { $set: { firstResponseAt: new Date() } });
+  if (report.userId)
+    await require('../models/community').Notice.create([{ userId: report.userId, text: 'Support replied to your request', path: '/support/' + report.id }]);
+  await Audit.create({ actor: req.user._id, action: 'support-reply', subject: report._id, reason: text.slice(0, 200) });
   res.redirect(303, '/admin');
 });
 r.post('/risk', limit('admin-risk', 25, 60000), async (req, res) => {

@@ -1,0 +1,6 @@
+<%- include('partials/start',{pageTitle:'Help center'}) %>
+<h1>Help center</h1>
+<form method="get" action="/help" role="search"><label>Search help<input type="search" name="q" value="<%= q %>" maxlength="80"></label><button>Search</button></form>
+<% if(!topics.length){ %><p>No answers matched. <a href="/support">Contact support</a>.</p><% } for(const t of topics){ %><section><h2 id="<%= t.id %>"><%= t.title %></h2><% for(const i of t.items){ %><details><summary><%= i.q %></summary><p><%= i.a %></p></details><% } %></section><% } %>
+<p>Still stuck? <a href="/support">Contact support</a> and track your request.</p>
+<%- include('partials/end') %>

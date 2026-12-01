@@ -571,3 +571,21 @@ if (pushPanel && 'serviceWorker' in navigator && 'PushManager' in window) {
     });
   }).catch(() => {});
 }
+
+// Offer the browser's install prompt only when it says the app is installable.
+let installEvent = null;
+const installButton = document.querySelector('[data-install]');
+window.addEventListener('beforeinstallprompt', (event) => {
+  event.preventDefault();
+  installEvent = event;
+  if (installButton) installButton.hidden = false;
+});
+if (installButton)
+  installButton.addEventListener('click', async () => {
+    if (!installEvent) return;
+    installEvent.prompt();
+    await installEvent.userChoice.catch(() => {});
+    installEvent = null;
+    installButton.hidden = true;
+  });
+window.addEventListener('appinstalled', () => installButton && (installButton.hidden = true));
