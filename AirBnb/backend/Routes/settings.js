@@ -18,7 +18,10 @@ r.get('/profiles/:id', async (req, res) => {
       : null;
   res.render('profile', { profile, recognition });
 });
-r.get('/protection', (req, res) => res.render('protection'));
+r.get('/protection', (req, res) => {
+  const damage = require('../lib/damage');
+  res.render('protection', { damageWindow: damage.windowDays(), damageCap: damage.capMinor() / 100 });
+});
 r.use('/settings', authenticated);
 r.post(
   '/settings/gift',

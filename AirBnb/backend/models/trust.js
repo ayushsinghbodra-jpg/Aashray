@@ -14,6 +14,8 @@ const Dispute = model('Dispute', new Schema({
   openedBy: { type: oid, required: true },
   guestId: oid,
   hostId: oid,
+  kind: { type: String, enum: ['general', 'damage'], default: 'general' },
+  claimMinor: Number,
   reason: { type: String, required: true },
   status: { type: String, enum: ['open', 'evidence', 'decided'], default: 'open', index: true },
   evidence: [{ by: oid, role: String, text: String, at: { type: Date, default: Date.now } }],

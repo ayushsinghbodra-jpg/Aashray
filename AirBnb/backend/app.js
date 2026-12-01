@@ -329,6 +329,7 @@ function createApp(store) {
   app.use('/', require('./Routes/settings'));
   app.use('/', require('./Routes/community'));
   app.use('/', require('./Routes/wishlists').router);
+  app.use(require('./lib/device').issue);
   app.use('/', require('./Routes/trust'));
   app.use('/', require('./Routes/push'));
   app.use('/', require('./Routes/storeRouter'));

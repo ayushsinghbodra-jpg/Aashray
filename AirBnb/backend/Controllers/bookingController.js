@@ -93,28 +93,44 @@ exports.confirm = async (req, res) => {
       error: e.message,
     });
   }
-  await flagRisk(req.user, booking).catch((e) =>
+  await flagRisk(req.user, booking, req).catch((e) =>
     console.log(JSON.stringify({ event: 'risk_error', message: e.message }))
   );
   res.redirect(303, '/bookings/' + booking.id);
 };
-async function flagRisk(user, booking) {
+async function flagRisk(user, booking, req) {
   const { score, needsReview } = require('../lib/risk');
   const { RiskFlag } = require('../models/trust');
   const since = (ms) => require('mongoose').Types.ObjectId.createFromTime(Math.floor((Date.now() - ms) / 1000));
   const day = since(86400000);
   const week = since(7 * 86400000);
-  const [bookingsLastDay, failedPayments] = await Promise.all([
+  const month = since(30 * 86400000);
+  const device = require('../lib/device');
+  const User = require('../models/user');
+  const full = (await User.findById(user._id).select('+knownDevices deviceConsent')) || user;
+  const [bookingsLastDay, failedPayments, cancelledLast30, priorRejected, past] = await Promise.all([
     Booking.countDocuments({ userId: user._id, _id: { $gte: day } }),
     Booking.countDocuments({ userId: user._id, status: 'expired', _id: { $gte: week } }),
+    Booking.countDocuments({ userId: user._id, status: { $in: ['cancelled', 'refunded'] }, _id: { $gte: month } }),
+    RiskFlag.countDocuments({ userId: user._id, status: 'rejected' }),
+    Booking.find({ userId: user._id, status: { $in: ['confirmed', 'checked-in', 'completed'] }, _id: { $ne: booking._id } }).sort({ _id: -1 }).limit(10).select('snapshot.totalMinor').lean(),
   ]);
+  const totals = past.map((b) => b.snapshot?.totalMinor || 0).sort((a, b) => a - b);
+  const signals = req ? device.signals(req, full) : { newDevice: false, country: null };
   const result = score({
+    cancelledLast30,
+    priorRejected,
+    typicalMinor: totals.length >= 2 ? totals[Math.floor(totals.length / 2)] : 0,
+    newDevice: signals.newDevice,
+    country: signals.country,
+    homeCountry: process.env.STAYS_HOME_COUNTRY || 'IN',
     accountAgeDays: (Date.now() - user._id.getTimestamp().getTime()) / 86400000,
     totalMinor: booking.snapshot?.totalMinor || 0,
     bookingsLastDay,
     failedPayments,
     identity: require('../lib/identity').status(user),
   });
+  if (req) await device.remember(User, req, full).catch(() => {});
   if (needsReview(result))
     await RiskFlag.updateOne(
       { bookingId: booking._id },

@@ -13,6 +13,8 @@ const schema = new Schema({
   languages: String,
   reminders: { type: Boolean, default: true },
   push: { type: Boolean, default: true },
+  deviceConsent: { type: Boolean, default: false },
+  knownDevices: { type: [String], select: false },
   verificationDemoAt: Date,
   identity: {
     status: { type: String, enum: ['unverified', 'pending', 'verified', 'rejected'] },

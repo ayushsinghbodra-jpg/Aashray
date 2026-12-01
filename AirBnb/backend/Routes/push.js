@@ -26,4 +26,10 @@ r.post('/settings/push', authenticated, async (req, res) => {
   await User.updateOne({ _id: req.user._id }, { $set: { push: req.body.push === 'on' } });
   res.redirect(303, '/settings');
 });
+// Device recognition for fraud protection is opt-in.
+r.post('/settings/device', authenticated, async (req, res) => {
+  const on = req.body.deviceConsent === 'on';
+  await User.updateOne({ _id: req.user._id }, { $set: { deviceConsent: on }, ...(on ? {} : { $unset: { knownDevices: '' } }) });
+  res.redirect(303, '/settings');
+});
 module.exports = r;

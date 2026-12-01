@@ -40,6 +40,12 @@ async function participant(req) {
 }
 r.post('/bookings/:bookingId/dispute', authenticated, verified, limit('dispute', 5, 3600000), async (req, res) => {
   const booking = await participant(req);
+  const damage = req.body.kind === 'damage';
+  let claimMinor;
+  if (damage) {
+    claimMinor = Math.round(Number(req.body.claimRupees) * 100);
+    require('../lib/damage').assertClaimable(booking, req.user._id, claimMinor);
+  }
   requireThat(['confirmed', 'checked-in', 'completed', 'cancelled', 'refunded'].includes(booking.status), 'This reservation cannot be disputed.', 409);
   requireThat(!(await Dispute.exists({ bookingId: booking._id, status: { $ne: 'decided' } })), 'A dispute is already open.', 409);
   const dispute = await Dispute.create({
@@ -48,8 +54,15 @@ r.post('/bookings/:bookingId/dispute', authenticated, verified, limit('dispute',
     guestId: booking.userId,
     hostId: booking.hostId,
     reason: moderation.enforce(field(req.body.reason, 2000), { allow: ['email', 'phone', 'link'] }),
+    ...(damage ? { kind: 'damage', claimMinor } : {}),
   });
   res.redirect(303, '/disputes/' + dispute.id);
+});
+r.get('/host/damage/:bookingId', authenticated, async (req, res) => {
+  const booking = await Booking.findOne({ _id: req.params.bookingId, hostId: req.user._id });
+  requireThat(booking, 'Reservation not found.', 404);
+  const damage = require('../lib/damage');
+  res.render('host/damage', { booking, windowDays: damage.windowDays(), capRupees: damage.capMinor() / 100 });
 });
 async function mine(req) {
   const d = await Dispute.findOne({ _id: req.params.id, $or: [{ guestId: req.user._id }, { hostId: req.user._id }] });

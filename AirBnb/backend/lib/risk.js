@@ -7,6 +7,9 @@ const RULES = [
   ['geo-mismatch', 15, (f) => f.country && f.homeCountry && f.country !== f.homeCountry],
   ['new-device', 10, (f) => f.newDevice === true],
   ['unverified-id', 10, (f) => f.identity !== 'verified' && f.totalMinor >= (f.highValueMinor ?? 5000000) / 2],
+  ['cancel-pattern', 20, (f) => f.cancelledLast30 >= 3],
+  ['prior-rejection', 25, (f) => f.priorRejected >= 1],
+  ['amount-outlier', 15, (f) => f.typicalMinor > 0 && f.totalMinor >= 2000000 && f.totalMinor > f.typicalMinor * 5],
 ];
 function score(facts) {
   const hit = RULES.filter(([, , test]) => test(facts));

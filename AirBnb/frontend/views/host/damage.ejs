@@ -1,0 +1,7 @@
+<%- include('../partials/start',{pageTitle:'Report damage'}) %>
+<section class="panel"><h1>Report damage</h1>
+<p>Stay <%= booking.snapshot.houseName %>, checked out <%= booking.checkOutDate.toISOString().slice(0,10) %>. You can file within <%= windowDays %> days of checkout, up to INR <%= capRupees %>. The guest can respond with evidence and an operator records a decision. No deposit is held and no money moves in this deployment.</p>
+<form method="post" action="/bookings/<%= booking.id %>/dispute"><%- include('../partials/csrf') %><input type="hidden" name="kind" value="damage">
+<label>Claim amount in INR<input name="claimRupees" type="number" min="1" max="<%= capRupees %>" step="1" required></label>
+<label>What happened<textarea name="reason" required maxlength="2000"></textarea></label><button>File damage claim</button></form></section>
+<%- include('../partials/end') %>
