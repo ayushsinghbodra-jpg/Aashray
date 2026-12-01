@@ -35,7 +35,7 @@
     "pdfkit": "0.17.2",
     "redis": "^4.7.1",
     "validator": "^13.15.35",
-    "web-push": "^3.6.7",
+    "web-push": "^4.0.0",
     "ws": "^8.23.1"
   },
   "engines": {
