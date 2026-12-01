@@ -1,16 +1,32 @@
+# Render Blueprint: one free web service (the job loop runs inside it: WORKER_INLINE=true).
+# Free web services sleep after ~15 minutes idle and cannot run a separate worker.
+# Deploys are triggered by the CI "deploy" job through a deploy hook after tests pass.
 services:
   - type: web
     name: stays-staging
     runtime: docker
     plan: free
     branch: main
+    autoDeploy: false
     dockerfilePath: ./Dockerfile
     healthCheckPath: /health/ready
-    dockerCommand: sh -c 'export PUBLIC_ORIGIN="$RENDER_EXTERNAL_URL" RELEASE_ID="$RENDER_GIT_COMMIT"; node scripts/migrate.js --apply && exec node app.js'
+    dockerCommand: sh -c 'export PUBLIC_ORIGIN="$RENDER_EXTERNAL_URL" RELEASE_ID="$RENDER_GIT_COMMIT"; node scripts/migrate.js --apply && exec node cluster.js'
     envVars:
+      - key: NODE_ENV
+        value: production
       - key: TRUST_PROXY_HOPS
         value: "1"
+      - key: WEB_CONCURRENCY
+        value: "1"
+      - key: WORKER_INLINE
+        value: "true"
+      - key: ENSURE_INDEXES
+        value: "true"
+      - key: PAYMENT_MODE
+        value: reservation
       - key: SESSION_SECRET
+        generateValue: true
+      - key: METRICS_TOKEN
         generateValue: true
       - key: MONGODB_URI
         sync: false
@@ -23,4 +39,21 @@ services:
       - key: MAIL_FROM
         sync: false
       - key: RESEND_API_KEY
+        sync: false
+      # Optional. Leave blank to disable; each feature has an in-process fallback.
+      - key: REDIS_URL
+        sync: false
+      - key: SENTRY_DSN
+        sync: false
+      - key: VAPID_PUBLIC_KEY
+        sync: false
+      - key: VAPID_PRIVATE_KEY
+        sync: false
+      - key: VAPID_SUBJECT
+        sync: false
+      - key: STAYS_GST_BPS
+        value: "0"
+      - key: STAYS_GSTIN
+        sync: false
+      - key: FX_RATES
         sync: false

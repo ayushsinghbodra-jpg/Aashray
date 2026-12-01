@@ -1,0 +1,8 @@
+# Overlay: use a generated Alertmanager config (real channels from environment variables).
+#   mkdir -p ops/generated && node ops/alertmanager-config.js > ops/generated/alertmanager.yml
+#   docker compose -f ops/compose.monitoring.yaml -f ops/compose.alerts.yaml up -d
+services:
+  alertmanager:
+    volumes:
+      - ./generated/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - alertmanager-data:/alertmanager

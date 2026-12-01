@@ -1,6 +1,40 @@
 # Aashray
 A server-rendered vacation rental application. Hosts publish individual homes, set capacity and block nights. Guests can search by town, dates and party size, review an INR quote, reserve a home and cancel before local check-in. Reservation-only mode arranges payment with the host. Optional Razorpay test checkout adds timed holds and provider reconciliation. Each receipt retains the agreed listing details, total and cancellation policy.
 
+## Status
+
+Honest summary of what exists. **Verified** means a test or command run proved it in this repository; **Stubbed** means the interface exists but no real provider is behind it; **Needs you** means only an account owner can do it. Test counts are for `npm test` (unit); integration tests need a replica set, Python Playwright and Chromium and run in CI.
+
+| Area | State | Notes |
+|---|---|---|
+| Reservations, inventory, receipts, cancellation | Verified | Unique home/night index, transactions, idempotent retries |
+| Search, filters, map, ranking (`sort=best`) | Verified | Indexes checked with `explain()`; ranking parity tested against MongoDB; the catalogue query lives in `lib/catalog-query.js` behind a golden test |
+| Security basics (CSRF, CSP, rate limits, injection guard, IDOR scoping) | Verified | Unit tests plus a two-user end-to-end access test against the real routes and a real replica set. ZAP baseline workflow exists but has never run |
+| Payments | Stubbed | `PAYMENT_MODE=reservation` (default) collects nothing; Razorpay test adapter is dormant and its refund path never completed in the sandbox |
+| Payouts, refunds, wallet, gift cards | Stubbed | Internal ledger only. UI says "Demo mode: no real money moves" |
+| GST invoice PDF, per-state/slab GST config | Verified (format) / Needs you (rates) | Invoice is labelled demo. Rates are your tax adviser's decision |
+| Multi-currency | Verified (display only) | Approximate conversion shown; settlement and receipts stay INR |
+| Identity verification | Stubbed | Manual operator approval. No DigiLocker/Digio adapter |
+| Risk scoring, moderation, reports, disputes, damage claims | Verified (rules) | Opt-in device and country signals, cancellation, prior-rejection and amount-outlier rules. Needs a human to work the admin queues. Decisions are records only, no money moves |
+| WebSocket chat, typing, read receipts, image attachments | Verified | End-to-end test with real sessions and sockets. Falls back to SSE. Chat images are re-encoded, moderated and member-only |
+| Web Push | Verified (logic) / Needs you (keys) | Off until VAPID keys are set. Not tested on a physical phone |
+| iCal export and scheduled import | Verified (logic) | Public https URLs only; DNS-rebinding window noted in HUMAN_TODO |
+| Localization | Partial | Hindi/Telugu for navigation, footer and new trust/push labels; machine-written, needs native review. Most page copy is English-only |
+| Cluster, optional Redis, caching, asset caching | Verified | Redis, fan-out and rate limits tested against a real Redis; load results in `docs/load-results.md` |
+| Search backend | Mongo (default) / Meilisearch (mock-tested only) | The adapter, sync worker and fallbacks are unit-tested against a mocked HTTP service and have **never run against a live Meilisearch**. OpenSearch not built |
+| Image moderation | Hook only | `IMAGE_MODERATION=none\|heuristic\|webhook`. Hash blocklist works; no hosted classifier is bundled |
+| Host tools: bulk pricing, earnings CSV, payout destination | Verified | Bank details are AES-256-GCM encrypted (tested). Payouts remain simulated: nothing is transferred |
+| Help center, support tickets with response tracking | Verified | Staff reply flow tested end to end. Needs a person to answer within the target (`STAYS_SUPPORT_SLA_HOURS`) |
+| PWA install | Verified (manifest, icons, offline page) | Install prompt only appears where the browser offers one; not tested on a physical phone |
+| Reliability tests | Verified locally | 30-user booking race (exactly one winner), database-pause chaos test, 50-user load test. 500+ users and Redis-kill not run |
+| Lint and type checks | Verified | ESLint clean. TypeScript check is a ratchet: 42 existing errors are allowed, new ones fail CI |
+| Structured logs, Sentry, alert channels, runbooks | Verified (config) | Alertmanager config validated with `amtool`; Sentry and alert delivery never exercised against real accounts |
+| Post-deploy smoke test | Verified locally | Passed end to end (signup to booking and cancel) against a disposable local stack; never run against a public URL |
+| Public deployment, HTTPS, domain, email sender domain | Needs you | See `docs/HUMAN_TODO.md` |
+| Real payments, KYC, payouts, legal review | Needs you | Out of scope for this repository |
+
+Not a competitor to a large marketplace: supply, trust data and ranking quality come from users. See `docs/HUMAN_TODO.md`, `docs/load-results.md` and `docs/runbooks/`.
+
 ## Local start
 
 Use Node 22, npm, ImageMagick with the `convert` command, and a MongoDB replica set. Run these commands from the repository root.

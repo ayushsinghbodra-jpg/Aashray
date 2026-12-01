@@ -4,7 +4,7 @@ const multer = require('multer');
 const cloud = require('../config/cloudinary');
 const { Job } = require('../models/operations');
 const { requireThat, Problem } = require('./domain');
-const parse = multer({
+const upload1 = multer({
   storage: multer.memoryStorage(),
   limits: {
     files: 1,
@@ -14,6 +14,8 @@ const parse = multer({
     parts: 82,
   },
 }).single('photo');
+// Multer parses nested field names (a[$ne]); screen them like other input.
+const parse = [upload1, require('./sanitize').noOperators];
 async function decode(buffer) {
   const png = buffer
     .subarray(0, 8)
@@ -102,6 +104,7 @@ async function decode(buffer) {
 }
 async function upload(file) {
   const bytes = await decode(file.buffer);
+  await require('./image-moderation').assertAllowed(bytes);
   const public_id = 'airbnb_clone/' + randomUUID();
   const cleanup = await Job.create({
     kind: 'media',

@@ -1,0 +1,8 @@
+<%- include('../partials/start',{pageTitle:'Dispute'}) %>
+<section class="panel"><h1><%= typeof t==='function'?t('Dispute'):'Dispute' %></h1>
+<p>Status: <strong><%= d.status %></strong> · Reservation <a href="/bookings/<%= d.bookingId %>"><%= d.bookingId %></a></p>
+<p><%= d.reason %></p>
+<h2><%= typeof t==='function'?t('Evidence'):'Evidence' %></h2><% if(!d.evidence.length){ %><p>No evidence yet.</p><% } for(const e of d.evidence){ %><article><small><%= e.role %> · <%= e.at.toISOString() %></small><p><%= e.text %></p></article><% } %>
+<% if(d.status==='decided'){ %><h2>Decision</h2><p>Outcome: <strong><%= d.decision.outcome %></strong></p><p><%= d.decision.note %></p>
+<% }else{ %><form method="post" action="/disputes/<%= d.id %>/evidence"><%- include('../partials/csrf') %><label>Add evidence<textarea name="text" required maxlength="2000"></textarea></label><button><%= typeof t==='function'?t('Submit evidence'):'Submit evidence' %></button></form><% } %>
+</section><%- include('../partials/end') %>

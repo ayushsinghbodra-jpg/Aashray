@@ -41,6 +41,9 @@ async function deliver(job) {
 }
 async function tick() {
   await require('./reminders').deliverOne();
+  await require('./search-sync').tick().catch(() => console.error('search_sync_error'));
+  await require('./push').deliverOne().catch(() => console.error('push_worker_error'));
+  await require('./calendar-sync').syncOne().catch(() => console.error('ical_sync_error'));
   const lease = randomUUID();
   const job = await Job.findOneAndUpdate(
     { due: { $lte: new Date() }, deadAt: null },

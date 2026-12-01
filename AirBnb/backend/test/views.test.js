@@ -119,9 +119,12 @@ test('booking history offers cancellation only while the policy permits it', asy
   };
   const renderBookings = () =>
     render('store/bookings', { bookings: [booking] });
-  assert.match(await renderBookings(), /Cancel this reservation/);
+  const eligible = await renderBookings();
+  assert.ok(eligible.includes("Cancel this reservation") && eligible.indexOf("Cancel this reservation") < eligible.indexOf("Download PDF receipt"));
   booking.snapshot.cancelBeforeDay = '2000-01-01';
-  assert.doesNotMatch(await renderBookings(), /Cancel this reservation/);
+  const closed = await renderBookings();
+  assert.doesNotMatch(closed, /Cancel this reservation/);
+  assert.match(closed, /cancellation window closed on 2000-01-01/);
 });
 
 test('demo booking displays the payment meme only while confirmed', async () => {

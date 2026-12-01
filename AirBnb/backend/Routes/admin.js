@@ -1,6 +1,6 @@
 const r = require('express').Router(),
   { authenticated, verified, limit } = require('../lib/access');
-const { requireThat, integer } = require('../lib/domain'),
+const { requireThat, integer, field } = require('../lib/domain'),
   { Audit, Report } = require('../models/operations');
 r.use(authenticated, verified, (req, res, next) => {
   requireThat(
@@ -26,6 +26,11 @@ r.get('/', async (req, res) => {
     .sort({ _id: -1 })
     .skip((page - 1) * 20)
     .limit(20);
+  const { RiskFlag, Dispute } = require('../models/trust');
+  const risks = await RiskFlag.find({ status: 'queued' }).sort({ score: -1 }).limit(20);
+  const pendingIds = await require('../models/user').find({ 'identity.status': 'pending' }).select('firstName email').limit(20);
+  const openDisputes = await Dispute.find({ status: { $ne: 'decided' } }).sort({ _id: -1 }).limit(20);
+  const slaOverdue = (id) => reports.some((x) => String(x._id) === String(id) && require('../lib/support').overdue(x));
   let row;
   if (req.query.id) {
     const allowed = {
@@ -50,6 +55,10 @@ r.get('/', async (req, res) => {
   }
   res.render('admin', {
     reports,
+    slaOverdue,
+    risks,
+    pendingIds,
+    openDisputes,
     log,
     failed,
     row,
@@ -119,6 +128,51 @@ r.post('/action', limit('admin-action', 25, 60000), async (req, res) => {
     req.body.id,
     req.body.reason
   );
+  res.redirect(303, '/admin');
+});
+r.post('/support/reply', limit('admin-support', 40, 60000), async (req, res) => {
+  const text = field(req.body.text, 2000);
+  const report = await Report.findOneAndUpdate(
+    { _id: req.body.id, status: { $ne: 'resolved' } },
+    { $set: { status: 'answered' }, $push: { replies: { by: 'staff', text, at: new Date() } } },
+    { returnDocument: 'before' }
+  );
+  requireThat(report, 'Request not found or already resolved.', 404);
+  if (!report.firstResponseAt) await Report.updateOne({ _id: report._id, firstResponseAt: null }, { $set: { firstResponseAt: new Date() } });
+  if (report.userId)
+    await require('../models/community').Notice.create([{ userId: report.userId, text: 'Support replied to your request', path: '/support/' + report.id }]);
+  await Audit.create({ actor: req.user._id, action: 'support-reply', subject: report._id, reason: text.slice(0, 200) });
+  res.redirect(303, '/admin');
+});
+r.post('/risk', limit('admin-risk', 25, 60000), async (req, res) => {
+  const { RiskFlag } = require('../models/trust');
+  requireThat(['cleared', 'rejected'].includes(req.body.decision), 'Choose cleared or rejected.');
+  const reason = field(req.body.reason, 2000);
+  const done = await RiskFlag.updateOne(
+    { _id: req.body.id, status: 'queued' },
+    { $set: { status: req.body.decision, reviewedBy: req.user._id, reviewedAt: new Date() } }
+  );
+  requireThat(done.matchedCount, 'Flag already reviewed.', 409);
+  await Audit.create({ actor: req.user._id, action: 'risk-' + req.body.decision, subject: req.body.id, reason });
+  res.redirect(303, '/admin');
+});
+r.post('/identity', limit('admin-identity', 25, 60000), async (req, res) => {
+  const reason = field(req.body.reason, 2000);
+  await require('../lib/identity').decide(require('../models/user'), req.body.id, req.body.decision);
+  await Audit.create({ actor: req.user._id, action: 'identity-' + req.body.decision, subject: req.body.id, reason });
+  res.redirect(303, '/admin');
+});
+r.post('/dispute', limit('admin-dispute', 25, 60000), async (req, res) => {
+  const { Dispute } = require('../models/trust');
+  const disputes = require('../lib/disputes');
+  requireThat(disputes.OUTCOMES.includes(req.body.outcome), 'Choose guest, host or split.');
+  const note = field(req.body.note, 2000);
+  const done = await Dispute.updateOne(
+    { _id: req.body.id, status: { $in: ['open', 'evidence'] } },
+    { $set: { status: 'decided', decision: { outcome: req.body.outcome, note, by: req.user._id, at: new Date() } } }
+  );
+  requireThat(done.matchedCount, 'Dispute already decided.', 409);
+  await Audit.create({ actor: req.user._id, action: 'dispute-' + req.body.outcome, subject: req.body.id, reason: note });
   res.redirect(303, '/admin');
 });
 module.exports = r;

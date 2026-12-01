@@ -15,7 +15,13 @@ const counts = new Map([
   ['booking_303', 0],
   ['booking_409', 0],
   ['slow_requests', 0],
+  ['http_500', 0],
 ]);
+// Route pattern (never the raw URL, which can carry tokens or search terms).
+function routeOf(req) {
+  const p = req.route?.path;
+  return String(Array.isArray(p) ? p[0] : p || req.baseUrl || 'unmatched');
+}
 function record(key) {
   counts.set(key, (counts.get(key) || 0) + 1);
 }
@@ -43,6 +49,8 @@ function createApp(store) {
     frontend = path.join(__dirname, '../frontend');
   app.locals.locale = 'en';
   app.locals.t = (label) => label;
+  app.locals.gstStates = require('./lib/gst').STATES;
+  app.locals.assetV = process.env.RELEASE_ID || 'development';
   app.locals.discovery = require('./lib/discovery');
   const production = process.env.NODE_ENV === 'production';
   app.disable('x-powered-by');
@@ -58,7 +66,8 @@ function createApp(store) {
       'Referrer-Policy': 'strict-origin',
       'X-Frame-Options': 'DENY',
       'Content-Security-Policy':
-        "default-src 'self'; img-src 'self' https://tile.openstreetmap.org https://res.cloudinary.com; style-src 'self'; script-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'" +
+        "default-src 'self'; img-src 'self' https://tile.openstreetmap.org https://res.cloudinary.com; style-src 'self'; script-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; connect-src 'self' " +
+        String(process.env.PUBLIC_ORIGIN || '').replace(/^http/, 'ws') +
         (require('./lib/payments').enabled()
           ? ' https://rzp.io https://rzp.io.in https://rzp.in https://pages.razorpay.com'
           : ''),
@@ -68,15 +77,14 @@ function createApp(store) {
     res.on('finish', () => {
       record('http_' + res.statusCode);
       if (Date.now() - start > 1000) record('slow_requests');
-      console.log(
-        JSON.stringify({
-          event: 'http',
-          requestId: req.requestId,
-          method: req.method,
-          status: res.statusCode,
-          ms: Date.now() - start,
-        })
-      );
+      require('./lib/log').log.info('http', {
+        requestId: req.requestId,
+        method: req.method,
+        path: routeOf(req),
+        status: res.statusCode,
+        ms: Date.now() - start,
+        ...(req.user ? { user: String(req.user._id) } : {}),
+      });
       if (req.method === 'POST' && req.path === '/book')
         record('booking_' + res.statusCode);
     });
@@ -107,7 +115,11 @@ function createApp(store) {
   app.get('/health/live', (req, res) => res.sendStatus(200));
   app.get('/health/ready', async (req, res) => {
     try {
-      await mongoose.connection.db.admin().ping();
+      // Fail fast: a probe that hangs while the database is down is worse than a 503.
+      await Promise.race([
+        mongoose.connection.db.admin().ping(),
+        new Promise((resolve, reject) => setTimeout(() => reject(Error('timeout')), 2000)),
+      ]);
       res.sendStatus(200);
     } catch {
       res.sendStatus(503);
@@ -189,29 +201,61 @@ function createApp(store) {
           '</urlset>'
       );
   });
-  app.use('/leaflet', express.static(path.dirname(require.resolve('leaflet'))));
+  app.use(require('compression')());
+  // Static assets are referenced as /file?v=<release>; a matching version may be cached forever.
+  const release = process.env.RELEASE_ID || 'development';
+  const assetHeaders = (req, res) =>
+    res.set(
+      'Cache-Control',
+      req.query.v === release && release !== 'development'
+        ? 'public, max-age=31536000, immutable'
+        : 'public, max-age=300, stale-while-revalidate=86400'
+    );
+  const sendAsset = (file) => (req, res) => {
+    assetHeaders(req, res);
+    res.sendFile(path.join(frontend, file));
+  };
+  const staticOptions = {
+    setHeaders: (res, file) =>
+      res.set(
+        'Cache-Control',
+        res.req.query.v === release && release !== 'development'
+          ? 'public, max-age=31536000, immutable'
+          : /\.(woff2|jpg|jpeg|png|webp|svg)$/.test(file)
+            ? 'public, max-age=604800'
+            : 'public, max-age=300, stale-while-revalidate=86400'
+      ),
+  };
+  app.use(
+    '/leaflet',
+    express.static(path.dirname(require.resolve('leaflet')), { maxAge: '7d' })
+  );
   app.get('/design-system', (req, res) =>
     res.render('components', { user: null, csrf: '' })
+  );
+  app.get('/manifest.webmanifest', (req, res) =>
+    res.type('application/manifest+json').set('Cache-Control', 'public, max-age=3600').json({
+      name: 'Aashray', short_name: 'Aashray', description: 'Find and book homes across India.',
+      start_url: '/homes', scope: '/', display: 'standalone', background_color: '#ffffff', theme_color: '#91132e', lang: 'en',
+      icons: [
+        { src: '/design/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
+        { src: '/design/icons/icon-512.png', sizes: '512x512', type: 'image/png' },
+        { src: '/design/icons/maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+      ],
+    })
   );
   app.get('/offline-worker.js', (req, res) =>
     res.sendFile(path.join(frontend, 'public/design/offline-worker.js'))
   );
-  app.use('/design', express.static(path.join(frontend, 'public/design')));
-  app.get('/discovery.js', (req, res) =>
-    res.sendFile(path.join(frontend, 'public/discovery.js'))
-  );
-  app.get('/map.css', (req, res) =>
-    res.sendFile(path.join(frontend, 'public/map.css'))
-  );
-  app.get('/gallery.js', (req, res) =>
-    res.sendFile(path.join(frontend, 'public/gallery.js'))
-  );
-  app.get('/output.css', (req, res) =>
-    res.sendFile(path.join(frontend, 'public/output.css'))
-  );
+  app.use('/design', express.static(path.join(frontend, 'public/design'), staticOptions));
+  app.get('/discovery.js', sendAsset('public/discovery.js'));
+  app.get('/map.css', sendAsset('public/map.css'));
+  app.get('/gallery.js', sendAsset('public/gallery.js'));
+  app.get('/output.css', sendAsset('public/output.css'));
   app.use(
     express.urlencoded({ extended: false, limit: '32kb', parameterLimit: 30 })
   );
+  app.use(require('./lib/sanitize').noOperators);
   app.use(
     session({
       name: 'sessionId',
@@ -247,9 +291,15 @@ function createApp(store) {
     if (req.method === 'GET' && supported.includes(req.query.lang))
       req.session.language = req.query.lang;
     const locale = req.session.language || 'en';
+    const fx = require('./lib/fx');
+    const fxCurrency = fx.choose(req.session.currency);
+    const fxTable = fxCurrency === 'INR' ? {} : await fx.rates();
     Object.assign(res.locals, {
       locale,
       t: (label) => translate(locale, label),
+      currency: fxCurrency,
+      fxCurrencies: require('./lib/fx').SUPPORTED,
+      approx: (minor) => require('./lib/fx').approx(minor, fxCurrency, fxTable),
       user: req.user,
       isLoggedIn: Boolean(req.user),
       userType: req.user?.userType,
@@ -274,7 +324,7 @@ function createApp(store) {
       if (req.is('multipart/form-data')) {
         requireThat(
           trusted &&
-            /^\/host\/(add-home|edit-home\/[a-f\d]{24})$/.test(req.path),
+            /^\/(host\/(add-home|edit-home\/[a-f\d]{24})|inbox\/[a-f\d]{24})$/.test(req.path),
           'Invalid upload origin or route.',
           403
         );
@@ -290,9 +340,18 @@ function createApp(store) {
   app.use('/', require('./Routes/settings'));
   app.use('/', require('./Routes/community'));
   app.use('/', require('./Routes/wishlists').router);
+  app.use(require('./lib/device').issue);
+  app.use('/', require('./Routes/support'));
+  app.use('/', require('./Routes/trust'));
+  app.use('/', require('./Routes/push'));
   app.use('/', require('./Routes/storeRouter'));
   app.use('/auth', require('./Routes/authRouter'));
   app.use('/host', require('./Routes/hostRouter'));
+  app.get('/currency', (req, res) => {
+    const fx = require('./lib/fx');
+    if (fx.SUPPORTED.includes(req.query.code)) req.session.currency = req.query.code;
+    res.redirect(303, /^\/(?![/\\])/.test(req.query.next || '') ? req.query.next : '/homes');
+  });
   app.get('/account', authenticated, (req, res) => res.render('account'));
   app.get('/terms', (req, res) => res.render('terms'));
   app.post(
@@ -341,14 +400,18 @@ function createApp(store) {
             : err instanceof require('./lib/domain').Problem
               ? err.message
               : 'Unable to complete this request.';
-    console.error(
-      JSON.stringify({
-        event: 'request_error',
+    require('./lib/log').log.error('request_error', {
+      requestId: req.requestId,
+      status,
+      type: err.name,
+      path: routeOf(req),
+    });
+    if (!(status >= 400 && status < 500))
+      require('./lib/monitoring').capture(err, {
         requestId: req.requestId,
+        route: routeOf(req),
         status,
-        type: err.name,
-      })
-    );
+      });
     res
       .status(status >= 400 && status <= 599 ? status : 500)
       .render('message', {
@@ -380,6 +443,7 @@ async function start() {
   }
   if (process.env.SESSION_SECRET.length < 32)
     throw Error('SESSION_SECRET must contain at least 32 characters');
+  require('./lib/gst').parse(); // fail fast on a bad STAYS_GST_CONFIG
   const origin = new URL(process.env.PUBLIC_ORIGIN);
   if (
     origin.origin !== process.env.PUBLIC_ORIGIN ||
@@ -398,6 +462,10 @@ async function start() {
     serverSelectionTimeoutMS: 5000,
     autoIndex: false,
   });
+  await require('./lib/redis').connect();
+  // Models disable autoIndex; this makes index changes in a release take effect (idempotent).
+  if (process.env.ENSURE_INDEXES === 'true')
+    await Promise.all(Object.values(mongoose.models).map((m) => m.createIndexes()));
   const db = mongoose.connection.db;
   const hello = await db.admin().command({ hello: 1 });
   if (!hello.setName && hello.msg !== 'isdbgrid')
@@ -429,8 +497,24 @@ async function start() {
   const server = app.listen(process.env.PORT || 3000, () =>
     console.log('Aashray is ready at ' + origin.origin)
   );
+  const redisOn = Boolean(require('./lib/redis').get());
+  // WebSocket rooms live in one process: with several workers they need Redis fan-out.
+  const clustered = Number(process.env.WEB_CONCURRENCY || 1) > 1;
+  const wsOn = process.env.WS_ENABLED !== 'false' && (!clustered || redisOn);
+  const busSub = wsOn && redisOn ? await require('./lib/bus').start() : null;
+  if (wsOn)
+    require('./lib/realtime').attach(
+      server,
+      require('./lib/chat').deps({
+        store,
+        secret: process.env.SESSION_SECRET,
+        origin: origin.origin,
+      })
+    );
   let running = null;
+  // WORKER_INLINE=false lets web-only processes skip the job loop (cluster.js runs it in one worker).
   const timer = setInterval(() => {
+    if (process.env.WORKER_INLINE === 'false') return;
     if (!running)
       running = jobs
         .tick()
@@ -444,6 +528,8 @@ async function start() {
     server.close(async () => {
       await running;
       await store.client.close();
+      if (busSub) await busSub.quit().catch(() => {});
+      await require('./lib/redis').close();
       await mongoose.disconnect();
       process.exit(0);
     });
@@ -452,8 +538,8 @@ async function start() {
   process.once('SIGTERM', shutdown);
   process.once('SIGINT', shutdown);
 }
-if (require.main === module)
-  start().catch((e) => {
+function run() {
+  return start().catch((e) => {
     console.error(
       e.message.startsWith('Missing configuration:')
         ? e.message
@@ -461,4 +547,6 @@ if (require.main === module)
     );
     process.exit(1);
   });
-module.exports = { createApp };
+}
+if (require.main === module) run();
+module.exports = { createApp, run };

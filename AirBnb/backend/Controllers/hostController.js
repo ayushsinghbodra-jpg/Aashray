@@ -2,7 +2,7 @@ const mongoose = require('mongoose');
 const Home = require('../models/home');
 const Booking = require('../models/booking');
 const { Night, Job, Audit } = require('../models/operations');
-const { field, integer, nights, today, requireThat } = require('../lib/domain');
+const { integer, nights, today, requireThat } = require('../lib/domain');
 const { currentPhotos, planGallery } = require('../lib/gallery');
 const { upload } = require('../lib/media');
 exports.owned = async (req, res, next) => {
@@ -138,56 +138,7 @@ exports.dashboard = async (req, res) => {
 };
 exports.save = async (req, res) => {
   const b = req.body;
-  const nightly = field(b.price, 12);
-  requireThat(
-    /^\d{1,7}(\.\d{1,2})?$/.test(nightly),
-    'Enter a positive nightly price in INR with up to two decimal places.'
-  );
-  const nightlyMinor = Math.round(Number(nightly) * 100);
-  requireThat(nightlyMinor > 0, 'Nightly price must be positive.');
-  const timezone = field(b.timezone, 80);
-  try {
-    new Intl.DateTimeFormat('en', { timeZone: timezone });
-  } catch {
-    requireThat(false, 'Enter a valid IANA time zone.');
-  }
-  requireThat(
-    ['draft', 'published'].includes(b.status),
-    'Choose draft or published.'
-  );
-  const data = {
-    ...require('../lib/discovery').listingDetails(b),
-    houseName: field(b.houseName, 120),
-    description: field(b.description || '', 3000, false),
-    location: field(b.location, 160),
-    capacity: integer(b.capacity, 1, 50),
-    nightlyMinor,
-    currency: 'INR',
-    timezone,
-    status: b.status,
-  };
-  for (const key of [
-    'weeklyDiscount',
-    'monthlyDiscount',
-    'minStay',
-    'maxStay',
-  ]) {
-    if (b[key] !== undefined) {
-      const stay = key.endsWith('Stay');
-      data[key] =
-        b[key] === '' ? null : integer(b[key], stay ? 1 : 0, stay ? 30 : 99);
-    }
-  }
-  for (const key of ['cleaning', 'service']) {
-    if (b[key] !== undefined) {
-      requireThat(
-        typeof b[key] === 'string' &&
-          (!b[key] || /^\d{1,7}(\.\d{1,2})?$/.test(b[key])),
-        'Enter fees in INR with up to two decimal places.'
-      );
-      data[key + 'Minor'] = Math.round(Number(b[key]) * 100);
-    }
-  }
+  const data = require('../lib/listing-input').parseListing(b, req.user);
   const merged = { ...req.home?.toObject(), ...data };
   requireThat(
     (merged.minStay || 1) <= (merged.maxStay || 30),

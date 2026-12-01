@@ -67,7 +67,7 @@ async function submit(id, user, body, now = new Date()) {
       key = guest ? 'guestReview' : 'hostReview';
     requireThat(!booking[key], 'Review already submitted.', 409);
     booking[key] = {
-      text: field(body.text, 2000),
+      text: require('./moderation').enforce(field(body.text, 2000)),
       ...(guest
         ? Object.fromEntries(categories.map((k) => [k, integer(body[k], 1, 5)]))
         : {}),

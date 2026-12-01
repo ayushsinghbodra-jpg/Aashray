@@ -6,7 +6,7 @@ const { Night, Job, Capture } = require('../models/operations');
 const { requireThat } = require('./domain');
 
 function enabled() {
-  return process.env.STAYS_PAYMENTS === 'razorpay-test';
+  return require('./payment-provider').mode() === 'razorpay_test';
 }
 async function api(path, body, headers = {}) {
   requireThat(

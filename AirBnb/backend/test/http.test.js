@@ -82,7 +82,10 @@ async function request(
 test('guest catalogue, login redirect and CSRF checks through Express', async (t) => {
   process.env.SESSION_SECRET = 'test session secret for isolated memory store';
   const app = createApp(new session.MemoryStore());
-  t.mock.method(Home, 'aggregate', () => ({ collation: async () => [] }));
+  t.mock.method(Home, 'aggregate', () => {
+    const q = { collation: () => q, read: () => q, then: (ok, no) => Promise.resolve([]).then(ok, no) };
+    return q;
+  });
   const list = await request(app, '/homes');
   assert.equal(list.status, 200);
   assert.match(list.body, /Find a home/);

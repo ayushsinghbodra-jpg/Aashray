@@ -1,143 +1,10 @@
 const Home = require('../models/home');
 const { Night } = require('../models/operations');
-const { monthDays, addDays, flexibleRanges } = require('../lib/calendar');
+const { monthDays, addDays } = require('../lib/calendar');
 const User = require('../models/user');
-const { integer, nights, field, requireThat } = require('../lib/domain');
+const { integer, field, requireThat } = require('../lib/domain');
 exports.catalog = async (req, res) => {
-  const input = req.query,
-    page = integer(input.page || 1, 1, 10000);
-  requireThat(
-    !input.horizon || input.flexible,
-    'Choose a weekend or a week for an any-month search.'
-  );
-  const filter = { status: 'published' };
-  if (input.location) filter.location = field(input.location, 160);
-  const { guests, party } = require('../lib/domain').partyOf(input);
-  if (party || input.numberOfGuests) filter.capacity = { $gte: guests };
-  if (party?.pets) filter.maxPets = { $gte: party.pets };
-  let sort = require('../lib/discovery').applyFilters(filter, input);
-  const pipe = [];
-  if (input.sort === 'distance') {
-    const { coordinate } = require('../lib/discovery');
-    const near = {
-      type: 'Point',
-      coordinates: [
-        coordinate(input.nearLng, 180),
-        coordinate(input.nearLat, 90),
-      ],
-    };
-    pipe.push({
-      $geoNear: {
-        key: 'point',
-        near,
-        spherical: true,
-        distanceField: 'distanceMetres',
-      },
-    });
-  }
-  pipe.push({ $match: filter });
-  if (input.flexible || input.checkInDate || input.checkOutDate) {
-    requireThat(
-      !(input.flexible && (input.checkInDate || input.checkOutDate)),
-      'Choose exact dates or flexible dates.'
-    );
-    const ranges = input.flexible
-      ? flexibleRanges(input)
-      : [nights(input.checkInDate, input.checkOutDate)];
-    const days = [...new Set(ranges.flat())];
-    const length = ranges[0]?.length || 0;
-    pipe.push(
-      {
-        $match: {
-          $expr: {
-            $and: [
-              { $lte: [{ $ifNull: ['$minStay', 1] }, length] },
-              { $gte: [{ $ifNull: ['$maxStay', 30] }, length] },
-            ],
-          },
-        },
-      },
-      {
-        $lookup: {
-          from: 'nights',
-          localField: '_id',
-          foreignField: 'homeId',
-          pipeline: [
-            { $match: { day: { $in: days } } },
-            { $project: { _id: 0, day: 1 } },
-          ],
-          as: 'occupied',
-        },
-      },
-      {
-        $set: {
-          matchedRange: {
-            $arrayElemAt: [
-              {
-                $filter: {
-                  input: { $literal: ranges },
-                  as: 'range',
-                  limit: 1,
-                  cond: {
-                    $and: [
-                      {
-                        $gte: [
-                          { $arrayElemAt: ['$$range', 0] },
-                          {
-                            $dateToString: {
-                              format: '%Y-%m-%d',
-                              date: '$$NOW',
-                              timezone: '$timezone',
-                            },
-                          },
-                        ],
-                      },
-                      {
-                        $eq: [
-                          {
-                            $size: {
-                              $setIntersection: ['$$range', '$occupied.day'],
-                            },
-                          },
-                          0,
-                        ],
-                      },
-                    ],
-                  },
-                },
-              },
-              0,
-            ],
-          },
-        },
-      },
-      { $match: { matchedRange: { $exists: true } } },
-      { $unset: 'occupied' }
-    );
-  }
-  if (input.category === 'Trending') {
-    const since = new Date(Date.now() - 30 * 86400000);
-    pipe.push(
-      {
-        $lookup: {
-          from: 'bookings',
-          localField: '_id',
-          foreignField: 'homeId',
-          pipeline: [
-            { $match: { status: 'confirmed', bookingDate: { $gte: since } } },
-            { $count: 'count' },
-          ],
-          as: 'recentBookings',
-        },
-      },
-      {
-        $set: { bookingCount: { $arrayElemAt: ['$recentBookings.count', 0] } },
-      },
-      { $match: { bookingCount: { $gt: 0 } } }
-    );
-    if (!input.sort || input.sort === 'newest')
-      sort = { bookingCount: -1, _id: -1 };
-  }
+  const { input, page, guests, party, pipe, sort } = require('../lib/catalog-query').build(req.query);
   if (req.path === '/homes/count') {
     const [result] = await Home.aggregate([
       ...pipe,
@@ -145,11 +12,25 @@ exports.catalog = async (req, res) => {
     ]).collation({ locale: 'en', strength: 2 });
     return res.json({ total: result?.total || 0 });
   }
+  const searchProvider = require('../lib/search-provider').provider();
+  if (input.sort === 'best') pipe.push(...searchProvider.rankStage(input));
   pipe.push({ $sort: sort }, { $skip: (page - 1) * 20 }, { $limit: 21 });
-  const rows = await Home.aggregate(pipe).collation({
-    locale: 'en',
-    strength: 2,
-  });
+  let rows = null;
+  if (searchProvider.name === 'meilisearch' && searchProvider.canServe(input) && req.path !== '/homes/count') {
+    // Ranked ids from the search index, then the listings themselves from MongoDB (still the
+    // source of truth). Any failure or missing listing falls back to the MongoDB pipeline.
+    try {
+      const { ids } = await searchProvider.search(input, { page, guests, party });
+      const found = await Home.find({ _id: { $in: ids }, status: 'published' }).lean();
+      const byId = new Map(found.map((h) => [String(h._id), h]));
+      if (ids.every((id) => byId.has(id))) rows = ids.map((id) => byId.get(id));
+    } catch (e) {
+      require('../lib/log').log.warn('search_fallback', { message: e.message });
+    }
+  }
+  rows ??= await Home.aggregate(pipe)
+    .collation({ locale: 'en', strength: 2 })
+    .read(searchProvider.readPreference);
   const search = new URLSearchParams();
   for (const name of [
     'location',
@@ -188,10 +69,12 @@ exports.catalog = async (req, res) => {
         .select('houseName')
         .lean()
     : [];
-  const histogram = await Home.aggregate([
-    { $match: { status: 'published' } },
-    { $bucketAuto: { groupBy: '$nightlyMinor', buckets: 8 } },
-  ]);
+  const histogram = await require('../lib/cache').wrap('catalogue', 'histogram', 60, () =>
+    Home.aggregate([
+      { $match: { status: 'published' } },
+      { $bucketAuto: { groupBy: '$nightlyMinor', buckets: 8 } },
+    ]).read(searchProvider.readPreference)
+  );
   const listings = rows.slice(0, 20).map((home) => {
     const params = new URLSearchParams();
     if (home.matchedRange) {
@@ -358,7 +241,7 @@ exports.favourite = async (req, res) => {
 exports.locations = async (req, res) => {
   const prefix = field(req.query.q || '', 80, false);
   if (prefix.length < 2) return res.json([]);
-  const rows = await Home.aggregate([
+  const rows = await require('../lib/cache').wrap('catalogue', 'loc:' + prefix.toLowerCase(), 120, () => Home.aggregate([
     {
       $match: {
         status: 'published',
@@ -371,6 +254,6 @@ exports.locations = async (req, res) => {
     { $group: { _id: '$location' } },
     { $sort: { _id: 1 } },
     { $limit: 8 },
-  ]);
+  ]));
   res.json(rows.map((row) => row._id));
 };

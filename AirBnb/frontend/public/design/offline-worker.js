@@ -25,3 +25,23 @@ self.addEventListener('fetch', (event) => {
     )
   );
 });
+
+self.addEventListener('push', (event) => {
+  let data = {};
+  try {
+    data = event.data ? event.data.json() : {};
+  } catch {}
+  const path = typeof data.path === 'string' && /^\/(?![\/\\])/.test(data.path) ? data.path : '/notifications';
+  event.waitUntil(
+    self.registration.showNotification(String(data.title || 'Aashray'), {
+      body: String(data.body || ''),
+      icon: '/design/icon.svg',
+      data: { path },
+    })
+  );
+});
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const url = new URL((event.notification.data && event.notification.data.path) || '/notifications', self.location.origin).href;
+  event.waitUntil(self.clients.openWindow(url));
+});

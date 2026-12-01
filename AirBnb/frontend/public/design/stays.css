@@ -688,3 +688,4 @@ meter::-moz-meter-bar { background:var(--brand); }
 .demo-payment { display:flex; flex-wrap:wrap; align-items:center; gap:1rem; margin-block:1rem; padding:1rem; background:var(--sand); border-radius:var(--card); }
 .demo-payment img { width:9rem; height:auto; border-radius:var(--control); }
 .demo-payment figcaption { flex:1 1 14rem; }
+.chat-image{max-width:100%;height:auto;border-radius:.5rem;display:block;margin:.25rem 0}

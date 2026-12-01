@@ -66,3 +66,61 @@ test('decode validates real pixels, rejects truncated inputs and strips metadata
   await assert.rejects(() => decode(Buffer.from('not an image')));
   await assert.rejects(() => decode(Buffer.from('89504e470d0a1a0a', 'hex')));
 });
+
+// ---- Phase 3: payment provider and invoice ----
+const provider = require('../lib/payment-provider');
+const { sendInvoice, invoiceNumber } = require('../lib/invoice');
+function withEnv(env, fn) {
+  const keep = { PAYMENT_MODE: process.env.PAYMENT_MODE, STAYS_PAYMENTS: process.env.STAYS_PAYMENTS };
+  for (const k of Object.keys(keep)) delete process.env[k];
+  Object.assign(process.env, env);
+  try {
+    return fn();
+  } finally {
+    for (const [k, v] of Object.entries(keep)) v === undefined ? delete process.env[k] : (process.env[k] = v);
+  }
+}
+test('payment mode defaults to reservation and ignores unknown values', () => {
+  assert.equal(withEnv({}, provider.mode), 'reservation');
+  assert.equal(withEnv({ PAYMENT_MODE: 'bitcoin' }, provider.mode), 'reservation');
+  assert.equal(withEnv({}, provider.enabled), false);
+});
+test('razorpay stays dormant unless explicitly selected, both spellings accepted', () => {
+  assert.equal(withEnv({ STAYS_PAYMENTS: 'razorpay-test' }, provider.mode), 'razorpay_test');
+  assert.equal(withEnv({ PAYMENT_MODE: 'razorpay_test' }, provider.enabled), true);
+  assert.equal(withEnv({ PAYMENT_MODE: 'reservation', STAYS_PAYMENTS: 'razorpay-test' }, provider.mode), 'reservation');
+});
+test('reservation mode refuses checkout; fake provider records it', async () => {
+  await withEnv({}, () => assert.rejects(provider.checkout({ id: 'b1' }), (e) => e.status === 409));
+  provider.fake.reset();
+  const url = await withEnv({ PAYMENT_MODE: 'fake' }, () => provider.checkout({ id: 'b1', _id: 'b1' }));
+  assert.equal(url, '/bookings/b1');
+  assert.deepEqual(provider.fake.calls, ['b1']);
+});
+function pdf(booking, env = {}) {
+  const chunks = [];
+  const { Writable } = require('node:stream');
+  const res = new Writable({ write(c, e, d) { chunks.push(c); d(); } });
+  res.type = res.attachment = () => res;
+  return new Promise((resolve) => {
+    res.on('finish', () => resolve(Buffer.concat(chunks)));
+    sendInvoice(booking, res, env);
+  });
+}
+const sample = (s) => ({
+  id: 'abcdef0123456789abcdef01',
+  createdAt: new Date('2026-11-03T00:00:00Z'),
+  checkInDate: new Date('2026-12-01'),
+  checkOutDate: new Date('2026-12-03'),
+  snapshot: { houseName: 'Cottage', location: 'Goa', policy: 'Flexible', ...s },
+});
+test('invoice number is stable and derived from booking', () => {
+  assert.match(invoiceNumber(sample({})), /^AAS\/202611\/[0-9A-F]{8}$/);
+  assert.equal(invoiceNumber(sample({})), invoiceNumber(sample({})));
+});
+test('invoice renders a valid PDF with GST split for taxed and untaxed stays', async () => {
+  const taxed = await pdf(sample({ subtotalMinor: 100000, gstBps: 1200, gstMinor: 12001, totalMinor: 112001 }), { STAYS_GSTIN: '29ABCDE1234F1Z5' });
+  const untaxed = await pdf(sample({ subtotalMinor: 100000, gstBps: 0, gstMinor: 0, totalMinor: 100000 }));
+  for (const b of [taxed, untaxed]) assert.equal(b.subarray(0, 5).toString(), '%PDF-');
+  assert.ok(taxed.length > 500 && untaxed.length > 500);
+});

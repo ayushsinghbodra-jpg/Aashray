@@ -77,6 +77,9 @@ const schema = new Schema(
     },
     revision: { type: Number, default: 0 },
     inventoryRevision: { type: Number, default: 0 },
+    gstState: { type: String, enum: require('../lib/gst').STATES },
+    icalUrl: String,
+    icalSync: { failures: Number, lastAt: Date, lastError: String, nextAt: Date },
     photos: [
       {
         url: { type: String, required: true },
@@ -93,4 +96,11 @@ schema.index({ status: 1, nightlyMinor: 1, _id: -1 });
 schema.index({ hostId: 1, _id: -1 });
 schema.index({ status: 1, _id: -1 });
 schema.index({ status: 1, location: 1, _id: -1 });
+// The catalogue matches location with an English case-insensitive collation; an index only
+// serves those queries when it carries the same collation (checked by scripts/explain.js).
+const ci = { locale: 'en', strength: 2 };
+schema.index({ status: 1, location: 1, _id: -1 }, { name: 'ci_status_location_id', collation: ci });
+schema.index({ status: 1, location: 1, nightlyMinor: 1, _id: -1 }, { name: 'ci_status_location_price_id', collation: ci });
+schema.index({ status: 1, location: 1, reviewAverage: -1, _id: -1 }, { name: 'ci_status_location_rating_id', collation: ci });
+schema.index({ status: 1, reviewAverage: -1, _id: -1 });
 module.exports = model('Home', schema);

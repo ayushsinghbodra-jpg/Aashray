@@ -1,0 +1,90 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const device = require('../lib/device');
+const risk = require('../lib/risk');
+const moderation = require('../lib/image-moderation');
+const damage = require('../lib/damage');
+const { createHash } = require('node:crypto');
+
+const id = 'a'.repeat(32);
+const req = (cookie, country) => ({ headers: { cookie }, get: (h) => (h.toLowerCase() === 'cf-ipcountry' ? country : undefined) });
+test('device recognition records nothing without consent', () => {
+  assert.deepEqual(device.signals(req('deviceId=' + id, 'IN'), { deviceConsent: false, knownDevices: [] }), { newDevice: false, country: null, tracked: false });
+  assert.equal(device.signals(req('', 'IN'), undefined).tracked, false);
+});
+test('with consent: first device is not new, an unknown one is, country needs a valid code', () => {
+  const known = [device.hash(id)];
+  assert.equal(device.signals(req('deviceId=' + id), { deviceConsent: true, knownDevices: [] }).newDevice, false, 'first device');
+  assert.equal(device.signals(req('deviceId=' + id), { deviceConsent: true, knownDevices: known }).newDevice, false, 'known device');
+  assert.equal(device.signals(req('deviceId=' + 'b'.repeat(32)), { deviceConsent: true, knownDevices: known }).newDevice, true, 'unknown device');
+  assert.equal(device.signals(req(''), { deviceConsent: true, knownDevices: known }).newDevice, false, 'no cookie yet');
+  assert.equal(device.signals(req('deviceId=' + id, 'de'), { deviceConsent: true, knownDevices: [] }).country, 'DE');
+  for (const bad of ['XX', 'DEU', '1', '', undefined]) assert.equal(device.countryOf(req('', bad)), null, String(bad));
+});
+test('device cookie parsing rejects malformed ids and only the hash is stored', () => {
+  assert.equal(device.cookieValue('deviceId=' + id), id);
+  assert.equal(device.cookieValue('deviceId=../../etc'), null);
+  assert.equal(device.cookieValue('other=1'), null);
+  assert.notEqual(device.hash(id), id);
+  assert.equal(device.hash(id).length, 32);
+});
+test('device middleware issues an httpOnly cookie only to consenting signed-in users', () => {
+  const sent = [];
+  const res = { cookie: (n, v, o) => sent.push([n, v, o]) };
+  device.issue({ user: { deviceConsent: false }, headers: {} }, res, () => {});
+  device.issue({ user: null, headers: {} }, res, () => {});
+  device.issue({ user: { deviceConsent: true }, headers: { cookie: 'deviceId=' + id } }, res, () => {});
+  assert.equal(sent.length, 0);
+  device.issue({ user: { deviceConsent: true }, headers: {} }, res, () => {});
+  assert.equal(sent.length, 1);
+  assert.match(sent[0][1], /^[a-f0-9]{32}$/);
+  assert.equal(sent[0][2].httpOnly, true);
+});
+const calm = { accountAgeDays: 90, totalMinor: 100000, bookingsLastDay: 0, failedPayments: 0, identity: 'verified' };
+test('new risk rules: cancellation pattern, prior rejection, amount outlier, device and country', () => {
+  assert.deepEqual(risk.score({ ...calm, cancelledLast30: 3 }).reasons, ['cancel-pattern']);
+  assert.deepEqual(risk.score({ ...calm, cancelledLast30: 2 }).reasons, []);
+  assert.deepEqual(risk.score({ ...calm, priorRejected: 1 }).reasons, ['prior-rejection']);
+  assert.deepEqual(risk.score({ ...calm, totalMinor: 2500000, typicalMinor: 400000 }).reasons, ['amount-outlier']);
+  assert.deepEqual(risk.score({ ...calm, totalMinor: 2500000, typicalMinor: 0 }).reasons, [], 'no history, no outlier');
+  assert.deepEqual(risk.score({ ...calm, newDevice: true, country: 'IN', homeCountry: 'IN' }).reasons, ['new-device']);
+  assert.deepEqual(risk.score({ ...calm, country: 'DE', homeCountry: 'IN' }).reasons, ['geo-mismatch']);
+  const stack = risk.score({ ...calm, accountAgeDays: 0, priorRejected: 1, cancelledLast30: 4, newDevice: true });
+  assert.ok(stack.score <= 100 && risk.needsReview(stack, {}));
+});
+test('image moderation: off by default, blocklist by hash, webhook verdicts, fail closed or open', async () => {
+  const bytes = Buffer.from('jpeg-bytes');
+  assert.deepEqual(await moderation.check(bytes, { env: {} }), { allowed: true });
+  const digest = createHash('sha256').update(bytes).digest('hex');
+  const env = { IMAGE_MODERATION: 'heuristic', STAYS_IMAGE_BLOCKLIST: 'deadbeef, ' + digest.toUpperCase() };
+  assert.equal((await moderation.check(bytes, { env })).allowed, false);
+  assert.equal((await moderation.check(Buffer.from('other'), { env })).allowed, true);
+  await assert.rejects(() => moderation.assertAllowed(bytes, { env }), (e) => e.status === 422);
+  const web = { IMAGE_MODERATION: 'webhook', IMAGE_MODERATION_URL: 'https://m.example.test/check', IMAGE_MODERATION_KEY: 'k' };
+  let seen;
+  const ok = async (url, init) => ((seen = init), { ok: true, json: async () => ({ allowed: false, reason: 'Nudity' }) });
+  assert.deepEqual(await moderation.check(bytes, { env: web, fetchImpl: ok }), { allowed: false, reason: 'Nudity' });
+  assert.equal(seen.headers.Authorization, 'Bearer k');
+  assert.equal(JSON.parse(seen.body).image, bytes.toString('base64'));
+  const down = async () => { throw Error('down'); };
+  await assert.rejects(() => moderation.check(bytes, { env: web, fetchImpl: down }), (e) => e.status === 503, 'fails closed');
+  assert.equal((await moderation.check(bytes, { env: { ...web, IMAGE_MODERATION_FAIL: 'open' }, fetchImpl: down })).degraded, true);
+  const garbage = async () => ({ ok: true, json: async () => ({ nope: 1 }) });
+  await assert.rejects(() => moderation.check(bytes, { env: web, fetchImpl: garbage }), (e) => e.status === 503);
+  await assert.rejects(() => moderation.check(bytes, { env: { IMAGE_MODERATION: 'magic' } }), /Unsupported/);
+});
+const stay = (over = {}) => ({ hostId: 'h1', status: 'completed', checkOutDate: new Date('2026-12-10T00:00:00Z'), snapshot: { timezone: 'Asia/Kolkata' }, ...over });
+test('damage claims: host only, completed stays, inside the window, within the cap', () => {
+  const now = new Date('2026-12-14T06:00:00Z');
+  assert.doesNotThrow(() => damage.assertClaimable(stay(), 'h1', 500000, { env: {}, now }));
+  assert.throws(() => damage.assertClaimable(stay(), 'guest', 500000, { env: {}, now }), (e) => e.status === 403);
+  assert.throws(() => damage.assertClaimable(stay({ status: 'confirmed' }), 'h1', 500000, { env: {}, now }), (e) => e.status === 409);
+  assert.doesNotThrow(() => damage.assertClaimable(stay(), 'h1', 500000, { env: {}, now: new Date('2026-12-17T06:00:00Z') }), 'day 7 is inside');
+  assert.throws(() => damage.assertClaimable(stay(), 'h1', 500000, { env: {}, now: new Date('2026-12-18T06:00:00Z') }), /closed/);
+  assert.throws(() => damage.assertClaimable(stay(), 'h1', 5000001, { env: {}, now }), (e) => e.status === 422);
+  assert.throws(() => damage.assertClaimable(stay(), 'h1', 50, { env: {}, now }), (e) => e.status === 422);
+  assert.throws(() => damage.assertClaimable(stay(), 'h1', NaN, { env: {}, now }), (e) => e.status === 422);
+  assert.throws(() => damage.assertClaimable(stay(), 'h1', 500000, { env: { STAYS_DAMAGE_WINDOW_DAYS: '1' }, now }), /closed/);
+  assert.equal(damage.windowDays({ STAYS_DAMAGE_WINDOW_DAYS: '999' }), 30);
+  assert.equal(damage.capMinor({ STAYS_DAMAGE_CAP_MINOR: '1000000' }), 1000000);
+});

@@ -1,0 +1,9 @@
+<%- include('../partials/start',{pageTitle:'Bulk pricing'}) %>
+<section class="panel"><h1>Bulk pricing</h1>
+<p>Apply one seasonal nightly rate to several listings. Listings that already have an overlapping rule are skipped and reported.</p>
+<% if(result){ %><div role="status"><p><%= result.applied.length %> updated<% if(result.skipped.length){ %>, <%= result.skipped.length %> skipped<% } %>.</p><ul><% for(const a of result.applied){ %><li>Updated: <%= a.name %></li><% } for(const s of result.skipped){ %><li>Skipped <%= s.name||s.id %>: <%= s.reason %></li><% } %></ul></div><% } %>
+<% if(!homes.length){ %><p>Create a listing first.</p><% }else{ %><form method="post" action="/host/bulk-pricing"><%- include('../partials/csrf') %>
+<fieldset><legend>Listings</legend><% for(const h of homes){ %><label><input type="checkbox" name="homeIds" value="<%= h.id %>"> <%= h.houseName %> · <%= h.location %> (<%= h.status %>)</label><% } %></fieldset>
+<label>From<input type="date" name="start" required></label><label>Until (exclusive)<input type="date" name="end" required></label>
+<label>Nightly rate in INR<input type="number" name="rupees" min="1" max="9999999" required></label><button>Apply to selected listings</button></form><% } %></section>
+<%- include('../partials/end') %>

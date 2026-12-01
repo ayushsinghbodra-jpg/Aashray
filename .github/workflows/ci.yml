@@ -5,16 +5,28 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
+    services:
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
     env:
+      TEST_REDIS_URL: redis://127.0.0.1:6379
       TEST_MONGODB_URI: mongodb://127.0.0.1:27017/?replicaSet=rs0
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
       - run: npm ci --prefix AirBnb/backend && npm ci --prefix AirBnb/frontend
       - run: npm run build --prefix AirBnb/frontend
       - run: sudo apt-get update && sudo apt-get install -y imagemagick
+      - run: npm run lint --prefix AirBnb/backend
+      - run: npm run typecheck --prefix AirBnb/backend
       - run: npm test --prefix AirBnb/backend
       - run: docker compose up -d --wait mongo
       - run: python3 -m pip install playwright==1.63.0 && python3 -m playwright install --with-deps chromium
@@ -31,3 +43,27 @@ jobs:
       - run: npm audit --omit=dev --audit-level=high --prefix AirBnb/backend
       - if: always()
         run: docker compose down -v
+  # Runs only on main, only after every verification step above passed, and only when a Render
+  # deploy hook is configured. It then waits for the new release and smoke-tests it.
+  deploy:
+    needs: verify
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    env:
+      RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+      STAGING_URL: ${{ vars.STAGING_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Trigger Render deploy
+        run: |
+          if [ -z "$RENDER_DEPLOY_HOOK_URL" ]; then echo "No RENDER_DEPLOY_HOOK_URL secret: skipping deploy."; exit 0; fi
+          curl -fsS -X POST "$RENDER_DEPLOY_HOOK_URL?ref=$GITHUB_SHA" >/dev/null
+          echo "deploy requested for $GITHUB_SHA"
+      - name: Wait for the release, then smoke test
+        run: |
+          if [ -z "$RENDER_DEPLOY_HOOK_URL" ] || [ -z "$STAGING_URL" ]; then echo "Nothing to smoke test."; exit 0; fi
+          for i in $(seq 60); do
+            [ "$(curl -fsS "$STAGING_URL/health/version" | sed -n 's/.*"release":"\([^"]*\)".*/\1/p')" = "$GITHUB_SHA" ] && break
+            sleep 10
+          done
+          node ops/post-deploy-smoke.js "$STAGING_URL" --expect-release "$GITHUB_SHA"

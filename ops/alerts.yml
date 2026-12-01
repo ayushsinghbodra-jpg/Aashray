@@ -5,18 +5,27 @@ groups:
         expr: up{job="stays"} == 0
         for: 2m
         labels: { severity: page }
-        annotations: { summary: "Reservation service metrics are unreachable" }
+        annotations: { summary: "Reservation service metrics are unreachable", runbook_url: "docs/runbooks/stays-unavailable.md" }
       - alert: ReservationErrors
         expr: increase(stay_booking_500_total[5m]) > 0
         labels: { severity: page }
-        annotations: { summary: "A reservation confirmation failed on the server" }
+        annotations: { summary: "A reservation confirmation failed on the server", runbook_url: "docs/runbooks/reservation-errors.md" }
       - alert: DeliveryRetries
         expr: stay_delivery_retrying > 0
         for: 5m
         labels: { severity: ticket }
-        annotations: { summary: "Outbox delivery repeatedly failed; review queued and dead jobs" }
+        annotations: { summary: "Outbox delivery repeatedly failed; review queued and dead jobs", runbook_url: "docs/runbooks/delivery-retries.md" }
       - alert: SlowRequests
         expr: increase(stay_slow_requests_total[5m]) > 20
         for: 5m
         labels: { severity: ticket }
-        annotations: { summary: "Requests repeatedly exceeded one second" }
+        annotations: { summary: "Requests repeatedly exceeded one second", runbook_url: "docs/runbooks/slow-requests.md" }
+      - alert: HighServerErrors
+        expr: increase(stay_http_500_total[5m]) > 5
+        labels: { severity: page }
+        annotations: { summary: "More than five HTTP 500 responses in five minutes", runbook_url: "docs/runbooks/high-server-errors.md" }
+      - alert: DeadJobs
+        expr: stay_delivery_dead > 0
+        for: 10m
+        labels: { severity: ticket }
+        annotations: { summary: "Background jobs exhausted their retries", runbook_url: "docs/runbooks/dead-jobs.md" }

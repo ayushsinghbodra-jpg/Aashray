@@ -50,7 +50,11 @@ module.exports = {
         userId: oid,
         homeId: oid,
         message: String,
-        status: { type: String, default: 'open' },
+        targetKind: { type: String, enum: ['message', 'review', 'listing'] },
+        targetId: oid,
+        status: { type: String, enum: ['open', 'answered', 'resolved'], default: 'open' },
+        firstResponseAt: Date,
+        replies: [{ by: { type: String, enum: ['user', 'staff'] }, text: String, at: Date, _id: false }],
       },
       { timestamps: true }
     )

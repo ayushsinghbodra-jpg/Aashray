@@ -1,0 +1,6 @@
+<%- include('partials/start',{pageTitle:'Support'}) %>
+<h1>Support</h1>
+<p>We aim to reply within <%= hours %> hours. Try the <a href="/help">help center</a> first.</p>
+<form class="panel" method="post" action="/support"><%- include('partials/csrf') %><h2>New request</h2><label>How can we help?<textarea name="message" required maxlength="2000"></textarea></label><button>Send</button></form>
+<h2>Your requests</h2><% if(!tickets.length){ %><p>No requests yet.</p><% } for(const tk of tickets){ %><article><p><a href="/support/<%= tk.id %>"><%= tk.message.slice(0,90) %></a></p><small><%= label[tk.status] %> · opened <%= tk.createdAt.toISOString().slice(0,10) %><% if(tk.firstResponseAt){ %> · first reply in <%= respondedIn(tk) %> h<% } %></small></article><% } %>
+<%- include('partials/end') %>

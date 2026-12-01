@@ -4,7 +4,7 @@ const { requireThat, equal } = require('./domain');
 function authenticated(req, res, next) {
   if (req.user) return next();
   if (req.method === 'GET')
-    req.session.returnTo = /^\/(?![\/\\])/.test(req.originalUrl)
+    req.session.returnTo = /^\/(?![/\\])/.test(req.originalUrl)
       ? req.originalUrl
       : '/';
   return res.redirect(303, '/auth/login');
@@ -32,13 +32,24 @@ function csrf(req, res, next) {
     );
   next();
 }
+async function redisCount(id, windowMs) {
+  const r = require('./redis').get();
+  if (!r) return null;
+  try {
+    const n = await r.incr('rl:' + id);
+    if (n === 1) await r.pExpire('rl:' + id, windowMs);
+    return { count: n };
+  } catch {
+    return null; // Redis hiccup: fall back to the database counter
+  }
+}
 function limit(scope, max, windowMs) {
   return async (req, res, next) => {
     const window = Math.floor(Date.now() / windowMs);
     const id = createHash('sha256')
       .update([scope, req.ip, window].join('|'))
       .digest('hex');
-    const counter = await Rate.findOneAndUpdate(
+    const counter = (await redisCount(id, windowMs)) || await Rate.findOneAndUpdate(
       { _id: id },
       {
         $inc: { count: 1 },

@@ -1,0 +1,10 @@
+<%- include('../partials/start',{pageTitle:'Payout details'}) %>
+<section class="panel"><h1>Payout details</h1>
+<p>Stored encrypted. Only the last four digits are shown after saving. Payouts are simulated in this deployment: no transfer is made.</p>
+<% if(bank){ %><p>Current: <%= bank.holder %> · <%= bank.ifsc %> · ••••<%= bank.last4 %></p><% } %>
+<form method="post" action="/host/bank" autocomplete="off"><%- include('../partials/csrf') %>
+<label>Account holder<input name="holder" required maxlength="80"></label>
+<label>Account number<input name="account" required inputmode="numeric" pattern="[0-9 ]{9,22}" autocomplete="off"></label>
+<label>IFSC code<input name="ifsc" required pattern="[A-Za-z]{4}0[A-Za-z0-9]{6}" maxlength="11" autocomplete="off"></label>
+<button>Save payout details</button></form></section>
+<%- include('../partials/end') %>

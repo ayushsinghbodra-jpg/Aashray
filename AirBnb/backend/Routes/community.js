@@ -1,11 +1,10 @@
 const router = require('express').Router();
 const mongoose = require('mongoose');
-const { authenticated, verified, limit } = require('../lib/access');
+const { authenticated, verified, limit, csrf } = require('../lib/access');
 const { requireThat, field, integer } = require('../lib/domain');
 const { Thread, Message, Notice } = require('../models/community');
 const Booking = require('../models/booking');
 const Home = require('../models/home');
-const User = require('../models/user');
 const members = (id) => ({ $or: [{ guestId: id }, { hostId: id }] });
 async function threadFor(req) {
   const thread = await Thread.findOne({
@@ -18,7 +17,7 @@ async function threadFor(req) {
 function side(thread, user) {
   return String(thread.hostId) === user.id ? 'host' : 'guest';
 }
-async function send(thread, user, text, session) {
+async function send(thread, user, text, session, image) {
   const booked = await Booking.exists({
     homeId: thread.homeId,
     userId: thread.guestId,
@@ -32,8 +31,9 @@ async function send(thread, user, text, session) {
       ),
     'Keep contact details in Aashray until the reservation is confirmed.'
   );
+  require('../lib/moderation').enforce(text, { allow: booked ? ['email', 'phone', 'link'] : [] });
   const [message] = await Message.create(
-    [{ threadId: thread._id, author: user._id, text }],
+    [{ threadId: thread._id, author: user._id, text, ...(image ? { image } : {}) }],
     { session }
   );
   const authorSide = side(thread, user);
@@ -136,11 +136,19 @@ router.post(
   authenticated,
   verified,
   limit('chat', 45, 60000),
+  ...require('../lib/media').parse,
+  csrf,
   async (req, res) => {
     const thread = await threadFor(req);
-    await mongoose.connection.transaction((s) =>
-      send(thread, req.user, field(req.body.message, 2000), s)
-    );
+    const text = field(req.body.message || '', 2000, !req.file);
+    // One image per message. It is re-encoded, moderated and stored before the message commits;
+    // an asset whose message fails to save is removed by its cleanup job within the hour.
+    const media = req.file ? await require('../lib/media').upload(req.file) : null;
+    await mongoose.connection.transaction(async (s) => {
+      await send(thread, req.user, text, s, media?.photo);
+      if (media) await require('../models/operations').Job.deleteOne({ _id: media.cleanup }, { session: s });
+    });
+    await require('../lib/chat').announceMessage(thread).catch(() => {});
     res.redirect(303, '/inbox/' + thread.id);
   }
 );
