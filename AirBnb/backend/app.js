@@ -115,7 +115,11 @@ function createApp(store) {
   app.get('/health/live', (req, res) => res.sendStatus(200));
   app.get('/health/ready', async (req, res) => {
     try {
-      await mongoose.connection.db.admin().ping();
+      // Fail fast: a probe that hangs while the database is down is worse than a 503.
+      await Promise.race([
+        mongoose.connection.db.admin().ping(),
+        new Promise((resolve, reject) => setTimeout(() => reject(Error('timeout')), 2000)),
+      ]);
       res.sendStatus(200);
     } catch {
       res.sendStatus(503);
@@ -333,7 +337,7 @@ function createApp(store) {
   app.get('/currency', (req, res) => {
     const fx = require('./lib/fx');
     if (fx.SUPPORTED.includes(req.query.code)) req.session.currency = req.query.code;
-    res.redirect(303, /^\/(?![\/\\])/.test(req.query.next || '') ? req.query.next : '/homes');
+    res.redirect(303, /^\/(?![/\\])/.test(req.query.next || '') ? req.query.next : '/homes');
   });
   app.get('/account', authenticated, (req, res) => res.render('account'));
   app.get('/terms', (req, res) => res.render('terms'));

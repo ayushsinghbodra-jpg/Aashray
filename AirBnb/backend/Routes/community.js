@@ -5,7 +5,6 @@ const { requireThat, field, integer } = require('../lib/domain');
 const { Thread, Message, Notice } = require('../models/community');
 const Booking = require('../models/booking');
 const Home = require('../models/home');
-const User = require('../models/user');
 const members = (id) => ({ $or: [{ guestId: id }, { hostId: id }] });
 async function threadFor(req) {
   const thread = await Thread.findOne({

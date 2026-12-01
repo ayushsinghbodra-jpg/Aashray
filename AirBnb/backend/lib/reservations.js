@@ -2,7 +2,7 @@ const mongoose = require('mongoose');
 const Home = require('../models/home');
 const Booking = require('../models/booking');
 const { Night, Job } = require('../models/operations');
-const { quote, sign, equal, requireThat, today, Problem } = require('./domain');
+const { sign, equal, requireThat, today, Problem } = require('./domain');
 
 function signature(home, user, input, result, secret) {
   return sign(

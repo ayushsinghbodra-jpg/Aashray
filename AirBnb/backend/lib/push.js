@@ -17,7 +17,7 @@ const validEndpoint = (e) => {
   }
 };
 function payloadFor(notice) {
-  const path = /^\/(?![\/\\])/.test(notice.path || '') ? notice.path : '/notifications';
+  const path = /^\/(?![/\\])/.test(notice.path || '') ? notice.path : '/notifications';
   return JSON.stringify({ title: 'Aashray', body: String(notice.text || '').slice(0, 140), path });
 }
 // Delivers one pending notice. Returns 'idle' | 'sent' | 'skipped'.

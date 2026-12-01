@@ -35,12 +35,30 @@ on a much larger catalogue.
 Thresholds: p95 under 500 ms, failures under 1%. Throughput (about 61 req/s) is capped by the
 scripts' think time, not by the server. This is a latency check at moderate load, not a capacity test.
 
+## Booking contention (`test/integration/contention.test.js`)
+30 distinct signed-in users confirm the same three nights of one listing at the same moment, through the
+real HTTP routes against a real replica set: **exactly 1 confirmed booking, 29 clean 409 conflicts, 3
+nights each occupied once, all owned by the winner.** (An earlier run of this test without the unique
+home/night index produced 30 bookings and 90 occupied nights: that index is the safety mechanism, and
+the test setup must create it. Production creates it through `migrate.js`.)
+
+## Chaos: MongoDB paused for 10 s under traffic (`ops/chaos-mongo.sh`, Docker `pause`)
+| Endpoint | During the outage | After resume |
+|---|---|---|
+| `/health/live` | 200 throughout (58 of 58) | 200 |
+| `/health/ready` | 503 within 2 s (4 samples) | 200 immediately |
+| `/homes` | requests hang until the client's 4 s timeout | 200 immediately |
+
+No restart was needed. The first run showed readiness hanging instead of failing, so `/health/ready` now
+gives up after 2 s and returns 503. Catalogue pages still hang while the database is unreachable (the
+driver waits for a server); a friendlier error page after a few seconds is a possible improvement.
+Redis loss is covered by design (MongoDB counters and the in-process cache take over) but was not
+killed mid-run.
+
 ## What was not run
-- **Booking contention under load.** Booking needs a verified, authenticated session. Double-booking
-  races are covered by the replica-set integration tests, not by k6.
-- **500-VU and chaos tests** (skipped on purpose for the free-tier target). Behaviour when Redis is
-  down is covered by design (callers fall back to MongoDB counters and the in-process cache) and by
-  unit tests, but not by killing Redis mid-run.
+- **Booking contention at the k6 level.** It is covered by the integration test above (30 users); not by
+  the ramping k6 script.
+- **500-VU test** (skipped on purpose for the free-tier target and this machine's memory).
 - **Read replicas.** `SEARCH_READ_PREFERENCE=secondaryPreferred` is wired for catalogue reads, but the
   Compose database is a single-node replica set, so it was never exercised against a real secondary.
 

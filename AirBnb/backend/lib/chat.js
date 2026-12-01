@@ -1,7 +1,6 @@
 // Real dependencies for the WebSocket layer (kept out of realtime.js so it stays testable).
 const { Thread, Message } = require('../models/community');
 const User = require('../models/user');
-const { hub } = require('./realtime');
 const bus = require('./bus');
 const members = (id) => ({ $or: [{ guestId: id }, { hostId: id }] });
 const sideOf = (thread, user) => (String(thread.hostId) === String(user._id) ? 'host' : 'guest');

@@ -1,7 +1,7 @@
 const mongoose = require('mongoose'),
   crypto = require('node:crypto');
 const { Schema, model } = mongoose;
-const { integer, requireThat } = require('./domain');
+const { requireThat } = require('./domain');
 const Wallet = model(
   'StayWallet',
   new Schema({

@@ -2,7 +2,7 @@ const { randomUUID } = require('node:crypto');
 const Home = require('../models/home');
 const Booking = require('../models/booking');
 const { Night } = require('../models/operations');
-const { quote, requireThat, integer } = require('../lib/domain');
+const { requireThat, integer } = require('../lib/domain');
 const bookings = require('../lib/reservations');
 exports.page = async (req, res) => {
   const home = await Home.findOne({

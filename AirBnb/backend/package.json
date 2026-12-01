@@ -9,7 +9,10 @@
     "test": "node --test test/*.test.js",
     "test:integration": "node --test test/integration/*.test.js",
     "migrate": "node scripts/migrate.js",
-    "ops": "node scripts/operator.js"
+    "ops": "node scripts/operator.js",
+    "lint": "eslint . --max-warnings 0",
+    "typecheck": "node scripts/typecheck-ratchet.js",
+    "check": "npm run lint && npm run typecheck && npm test"
   },
   "keywords": [],
   "author": "",
@@ -37,5 +40,14 @@
   },
   "engines": {
     "node": ">=22"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "@types/express": "^5.0.6",
+    "@types/express-session": "^1.19.0",
+    "@types/node": "^22.20.7",
+    "eslint": "^9.39.5",
+    "globals": "^17.14.0",
+    "typescript": "^5.9.3"
   }
 }

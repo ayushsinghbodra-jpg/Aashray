@@ -1,5 +1,4 @@
 const r = require('express').Router();
-const mongoose = require('mongoose');
 const { authenticated, verified, limit } = require('../lib/access');
 const { requireThat, field } = require('../lib/domain');
 const User = require('../models/user');

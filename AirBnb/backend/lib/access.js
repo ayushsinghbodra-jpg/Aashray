@@ -4,7 +4,7 @@ const { requireThat, equal } = require('./domain');
 function authenticated(req, res, next) {
   if (req.user) return next();
   if (req.method === 'GET')
-    req.session.returnTo = /^\/(?![\/\\])/.test(req.originalUrl)
+    req.session.returnTo = /^\/(?![/\\])/.test(req.originalUrl)
       ? req.originalUrl
       : '/';
   return res.redirect(303, '/auth/login');
