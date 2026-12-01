@@ -33,7 +33,7 @@ jobs:
       - run: npm run test:integration --prefix AirBnb/backend
         env:
           STAYS_SCREENSHOTS: ${{ runner.temp }}/stays-screens
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: responsive-journeys
