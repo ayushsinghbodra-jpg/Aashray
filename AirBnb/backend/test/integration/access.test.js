@@ -26,7 +26,8 @@ test('user B cannot reach user A resources', { skip: !process.env.TEST_MONGODB_U
   const password = 'correct horse battery staple';
   const hash = await bcrypt.hash(password, 4);
   const mk = (name, userType) => User.create({ firstName: name, email: name.toLowerCase() + '@example.test', password: hash, userType, verifiedAt: new Date(), termsAcceptedAt: new Date() });
-  const [host, alice, bob] = [await mk('Host', 'host'), await mk('Alice', 'guest'), await mk('Bob', 'guest')];
+  const [host, alice] = [await mk('Host', 'host'), await mk('Alice', 'guest')];
+  await mk('Bob', 'guest');
   const home = await Home.create({ hostId: host._id, houseName: 'Alice trip home', location: 'Goa', capacity: 4, nightlyMinor: 300000, currency: 'INR', timezone: 'Asia/Kolkata', status: 'published', photos: [{ url: 'https://res.cloudinary.com/demo/image/upload/a.jpg' }], photo: { url: 'https://res.cloudinary.com/demo/image/upload/a.jpg' } });
   const hostOnly = await Home.create({ hostId: host._id, houseName: 'Host draft', location: 'Goa', capacity: 2, nightlyMinor: 100000, currency: 'INR', timezone: 'Asia/Kolkata', status: 'draft' });
 
