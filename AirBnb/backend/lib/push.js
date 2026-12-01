@@ -21,7 +21,7 @@ function payloadFor(notice) {
   return JSON.stringify({ title: 'Aashray', body: String(notice.text || '').slice(0, 140), path });
 }
 // Delivers one pending notice. Returns 'idle' | 'sent' | 'skipped'.
-async function deliverOne({ env = process.env, send, now = new Date() } = {}) {
+async function deliverOne({ env = process.env, send = undefined, now = new Date() } = {}) {
   if (!configured(env)) return 'idle';
   const Sub = require('../models/push');
   const User = require('../models/user');

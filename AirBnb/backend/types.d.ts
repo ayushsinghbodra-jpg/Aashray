@@ -8,7 +8,7 @@ declare module 'express-session' {
 }
 declare global {
   namespace Express {
-    interface Request { user?: any; requestId?: string; home?: any; }
+    interface Request { user?: any; requestId?: string; home?: any; file?: any; }
   }
 }
 export {};

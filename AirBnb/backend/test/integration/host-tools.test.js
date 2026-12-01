@@ -22,7 +22,8 @@ test('bank details, earnings CSV, bulk pricing and support tickets against the r
   t.after(async () => { delete process.env.STAYS_ADMIN_IDS; server.close(); await mongoose.connection.dropDatabase(); await mongoose.disconnect(); });
   const base = 'http://127.0.0.1:' + server.address().port, pw = 'correct horse battery staple', hash = await bcrypt.hash(pw, 4);
   const mk = (n, type) => User.create({ firstName: n, email: n.toLowerCase() + '@example.test', password: hash, userType: type, verifiedAt: new Date() });
-  const [h1, h2, guest, admin, other] = [await mk('Hostone', 'host'), await mk('Hosttwo', 'host'), await mk('Guest', 'guest'), await mk('Admin', 'guest'), await mk('Other', 'guest')];
+  const [h1, h2, guest, admin] = [await mk('Hostone', 'host'), await mk('Hosttwo', 'host'), await mk('Guest', 'guest'), await mk('Admin', 'guest')];
+  await mk('Other', 'guest');
   process.env.STAYS_ADMIN_IDS = admin.id;
   const cl = {};
   for (const [k, n] of [['h1', 'hostone'], ['h2', 'hosttwo'], ['g', 'guest'], ['a', 'admin'], ['o', 'other']]) { cl[k] = new Client(base); await cl[k].post('/auth/login', { email: n + '@example.test', password: pw }); }
