@@ -1,0 +1,1342 @@
+{
+ "default": {
+  "calls": [
+   {
+    "pipeline": [
+     {
+      "$match": {
+       "status": "published"
+      }
+     },
+     {
+      "$sort": {
+       "_id": -1
+      }
+     },
+     {
+      "$skip": 0
+     },
+     {
+      "$limit": 21
+     }
+    ],
+    "collation": {
+     "locale": "en",
+     "strength": 2
+    },
+    "read": "primary"
+   },
+   {
+    "pipeline": [
+     {
+      "$match": {
+       "status": "published"
+      }
+     },
+     {
+      "$bucketAuto": {
+       "groupBy": "$nightlyMinor",
+       "buckets": 8
+      }
+     }
+    ],
+    "read": "primary"
+   }
+  ],
+  "render": {
+   "view": "store/home-list",
+   "keys": [
+    "hasNext",
+    "histogram",
+    "homes",
+    "input",
+    "page",
+    "recent",
+    "search"
+   ],
+   "page": 1,
+   "search": ""
+  }
+ },
+ "location": {
+  "calls": [
+   {
+    "pipeline": [
+     {
+      "$match": {
+       "status": "published",
+       "location": "Goa, India"
+      }
+     },
+     {
+      "$sort": {
+       "_id": -1
+      }
+     },
+     {
+      "$skip": 0
+     },
+     {
+      "$limit": 21
+     }
+    ],
+    "collation": {
+     "locale": "en",
+     "strength": 2
+    },
+    "read": "primary"
+   },
+   {
+    "pipeline": [
+     {
+      "$match": {
+       "status": "published"
+      }
+     },
+     {
+      "$bucketAuto": {
+       "groupBy": "$nightlyMinor",
+       "buckets": 8
+      }
+     }
+    ],
+    "read": "primary"
+   }
+  ],
+  "render": {
+   "view": "store/home-list",
+   "keys": [
+    "hasNext",
+    "histogram",
+    "homes",
+    "input",
+    "page",
+    "recent",
+    "search"
+   ],
+   "page": 1,
+   "search": "location=Goa%2C+India"
+  }
+ },
+ "party and pets": {
+  "calls": [
+   {
+    "pipeline": [
+     {
+      "$match": {
+       "status": "published",
+       "location": "Goa, India",
+       "capacity": {
+        "$gte": 3
+       },
+       "maxPets": {
+        "$gte": 1
+       }
+      }
+     },
+     {
+      "$sort": {
+       "_id": -1
+      }
+     },
+     {
+      "$skip": 0
+     },
+     {
+      "$limit": 21
+     }
+    ],
+    "collation": {
+     "locale": "en",
+     "strength": 2
+    },
+    "read": "primary"
+   },
+   {
+    "pipeline": [
+     {
+      "$match": {
+       "status": "published"
+      }
+     },
+     {
+      "$bucketAuto": {
+       "groupBy": "$nightlyMinor",
+       "buckets": 8
+      }
+     }
+    ],
+    "read": "primary"
+   }
+  ],
+  "render": {
+   "view": "store/home-list",
+   "keys": [
+    "hasNext",
+    "histogram",
+    "homes",
+    "input",
+    "page",
+    "recent",
+    "search"
+   ],
+   "page": 1,
+   "search": "location=Goa%2C+India&adults=2&children=1&pets=1"
+  }
+ },
+ "price low": {
+  "calls": [
+   {
+    "pipeline": [
+     {
+      "$match": {
+       "status": "published",
+       "nightlyMinor": {
+        "$gte": 100000,
+        "$lte": 500000
+       }
+      }
+     },
+     {
+      "$sort": {
+       "nightlyMinor": 1,
+       "_id": -1
+      }
+     },
+     {
+      "$skip": 0
+     },
+     {
+      "$limit": 21
+     }
+    ],
+    "collation": {
+     "locale": "en",
+     "strength": 2
+    },
+    "read": "primary"
+   },
+   {
+    "pipeline": [
+     {
+      "$match": {
+       "status": "published"
+      }
+     },
+     {
+      "$bucketAuto": {
+       "groupBy": "$nightlyMinor",
+       "buckets": 8
+      }
+     }
+    ],
+    "read": "primary"
+   }
+  ],
+  "render": {
+   "view": "store/home-list",
+   "keys": [
+    "hasNext",
+    "histogram",
+    "homes",
+    "input",
+    "page",
+    "recent",
+    "search"
+   ],
+   "page": 1,
+   "search": "sort=price-low&minPrice=1000&maxPrice=5000"
+  }
+ },
+ "rating": {
+  "calls": [
+   {
+    "pipeline": [
+     {
+      "$match": {
+       "status": "published",
+       "reviewAverage": {
+        "$gte": 4
+       }
+      }
+     },
+     {
+      "$sort": {
+       "reviewAverage": -1,
+       "_id": -1
+      }
+     },
+     {
+      "$skip": 0
+     },
+     {
+      "$limit": 21
+     }
+    ],
+    "collation": {
+     "locale": "en",
+     "strength": 2
+    },
+    "read": "primary"
+   },
+   {
+    "pipeline": [
+     {
+      "$match": {
+       "status": "published"
+      }
+     },
+     {
+      "$bucketAuto": {
+       "groupBy": "$nightlyMinor",
+       "buckets": 8
+      }
+     }
+    ],
+    "read": "primary"
+   }
+  ],
+  "render": {
+   "view": "store/home-list",
+   "keys": [
+    "hasNext",
+    "histogram",
+    "homes",
+    "input",
+    "page",
+    "recent",
+    "search"
+   ],
+   "page": 1,
+   "search": "minRating=4&sort=rating"
+  }
+ },
+ "best": {
+  "calls": [
+   {
+    "pipeline": [
+     {
+      "$match": {
+       "status": "published",
+       "nightlyMinor": {
+        "$lte": 600000
+       }
+      }
+     },
+     {
+      "$set": {
+       "rankScore": {
+        "$add": [
+         {
+          "$multiply": [
+           0.4,
+           {
+            "$divide": [
+             {
+              "$divide": [
+               {
+                "$add": [
+                 {
+                  "$multiply": [
+                   {
+                    "$ifNull": [
+                     "$reviewAverage",
+                     0
+                    ]
+                   },
+                   {
+                    "$ifNull": [
+                     "$reviewCount",
+                     0
+                    ]
+                   }
+                  ]
+                 },
+                 20
+                ]
+               },
+               {
+                "$add": [
+                 {
+                  "$ifNull": [
+                   "$reviewCount",
+                   0
+                  ]
+                 },
+                 5
+                ]
+               }
+              ]
+             },
+             5
+            ]
+           }
+          ]
+         },
+         {
+          "$multiply": [
+           0.2,
+           {
+            "$divide": [
+             1,
+             {
+              "$add": [
+               1,
+               {
+                "$divide": [
+                 {
+                  "$max": [
+                   0,
+                   {
+                    "$divide": [
+                     {
+                      "$subtract": [
+                       1800007200000,
+                       {
+                        "$toLong": {
+                         "$toDate": "$_id"
+                        }
+                       }
+                      ]
+                     },
+                     86400000
+                    ]
+                   }
+                  ]
+                 },
+                 90
+                ]
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "$multiply": [
+           0.2,
+           {
+            "$max": [
+             0,
+             {
+              "$min": [
+               1,
+               {
+                "$subtract": [
+                 1,
+                 {
+                  "$divide": [
+                   {
+                    "$abs": {
+                     "$subtract": [
+                      "$nightlyMinor",
+                      600000
+                     ]
+                    }
+                   },
+                   600000
+                  ]
+                 }
+                ]
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "$multiply": [
+           0.2,
+           {
+            "$cond": [
+             {
+              "$ne": [
+               {
+                "$type": "$distanceMetres"
+               },
+               "missing"
+              ]
+             },
+             {
+              "$divide": [
+               1,
+               {
+                "$add": [
+                 1,
+                 {
+                  "$divide": [
+                   "$distanceMetres",
+                   10000
+                  ]
+                 }
+                ]
+               }
+              ]
+             },
+             0.5
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      }
+     },
+     {
+      "$sort": {
+       "rankScore": -1,
+       "_id": -1
+      }
+     },
+     {
+      "$skip": 0
+     },
+     {
+      "$limit": 21
+     }
+    ],
+    "collation": {
+     "locale": "en",
+     "strength": 2
+    },
+    "read": "primary"
+   },
+   {
+    "pipeline": [
+     {
+      "$match": {
+       "status": "published"
+      }
+     },
+     {
+      "$bucketAuto": {
+       "groupBy": "$nightlyMinor",
+       "buckets": 8
+      }
+     }
+    ],
+    "read": "primary"
+   }
+  ],
+  "render": {
+   "view": "store/home-list",
+   "keys": [
+    "hasNext",
+    "histogram",
+    "homes",
+    "input",
+    "page",
+    "recent",
+    "search"
+   ],
+   "page": 1,
+   "search": "sort=best&maxPrice=6000"
+  }
+ },
+ "distance": {
+  "calls": [
+   {
+    "pipeline": [
+     {
+      "$geoNear": {
+       "key": "point",
+       "near": {
+        "type": "Point",
+        "coordinates": [
+         73.8,
+         15.5
+        ]
+       },
+       "spherical": true,
+       "distanceField": "distanceMetres"
+      }
+     },
+     {
+      "$match": {
+       "status": "published"
+      }
+     },
+     {
+      "$sort": {
+       "distanceMetres": 1,
+       "_id": -1
+      }
+     },
+     {
+      "$skip": 0
+     },
+     {
+      "$limit": 21
+     }
+    ],
+    "collation": {
+     "locale": "en",
+     "strength": 2
+    },
+    "read": "primary"
+   },
+   {
+    "pipeline": [
+     {
+      "$match": {
+       "status": "published"
+      }
+     },
+     {
+      "$bucketAuto": {
+       "groupBy": "$nightlyMinor",
+       "buckets": 8
+      }
+     }
+    ],
+    "read": "primary"
+   }
+  ],
+  "render": {
+   "view": "store/home-list",
+   "keys": [
+    "hasNext",
+    "histogram",
+    "homes",
+    "input",
+    "page",
+    "recent",
+    "search"
+   ],
+   "page": 1,
+   "search": "sort=distance&nearLat=15.5&nearLng=73.8"
+  }
+ },
+ "dates": {
+  "calls": [
+   {
+    "pipeline": [
+     {
+      "$match": {
+       "status": "published",
+       "location": "Goa, India"
+      }
+     },
+     {
+      "$match": {
+       "$expr": {
+        "$and": [
+         {
+          "$lte": [
+           {
+            "$ifNull": [
+             "$minStay",
+             1
+            ]
+           },
+           3
+          ]
+         },
+         {
+          "$gte": [
+           {
+            "$ifNull": [
+             "$maxStay",
+             30
+            ]
+           },
+           3
+          ]
+         }
+        ]
+       }
+      }
+     },
+     {
+      "$lookup": {
+       "from": "nights",
+       "localField": "_id",
+       "foreignField": "homeId",
+       "pipeline": [
+        {
+         "$match": {
+          "day": {
+           "$in": [
+            "2027-03-10",
+            "2027-03-11",
+            "2027-03-12"
+           ]
+          }
+         }
+        },
+        {
+         "$project": {
+          "_id": 0,
+          "day": 1
+         }
+        }
+       ],
+       "as": "occupied"
+      }
+     },
+     {
+      "$set": {
+       "matchedRange": {
+        "$arrayElemAt": [
+         {
+          "$filter": {
+           "input": {
+            "$literal": [
+             [
+              "2027-03-10",
+              "2027-03-11",
+              "2027-03-12"
+             ]
+            ]
+           },
+           "as": "range",
+           "limit": 1,
+           "cond": {
+            "$and": [
+             {
+              "$gte": [
+               {
+                "$arrayElemAt": [
+                 "$$range",
+                 0
+                ]
+               },
+               {
+                "$dateToString": {
+                 "format": "%Y-%m-%d",
+                 "date": "$$NOW",
+                 "timezone": "$timezone"
+                }
+               }
+              ]
+             },
+             {
+              "$eq": [
+               {
+                "$size": {
+                 "$setIntersection": [
+                  "$$range",
+                  "$occupied.day"
+                 ]
+                }
+               },
+               0
+              ]
+             }
+            ]
+           }
+          }
+         },
+         0
+        ]
+       }
+      }
+     },
+     {
+      "$match": {
+       "matchedRange": {
+        "$exists": true
+       }
+      }
+     },
+     {
+      "$unset": "occupied"
+     },
+     {
+      "$sort": {
+       "_id": -1
+      }
+     },
+     {
+      "$skip": 0
+     },
+     {
+      "$limit": 21
+     }
+    ],
+    "collation": {
+     "locale": "en",
+     "strength": 2
+    },
+    "read": "primary"
+   },
+   {
+    "pipeline": [
+     {
+      "$match": {
+       "status": "published"
+      }
+     },
+     {
+      "$bucketAuto": {
+       "groupBy": "$nightlyMinor",
+       "buckets": 8
+      }
+     }
+    ],
+    "read": "primary"
+   }
+  ],
+  "render": {
+   "view": "store/home-list",
+   "keys": [
+    "hasNext",
+    "histogram",
+    "homes",
+    "input",
+    "page",
+    "recent",
+    "search"
+   ],
+   "page": 1,
+   "search": "location=Goa%2C+India&checkInDate=2027-03-10&checkOutDate=2027-03-13"
+  }
+ },
+ "flexible weekend": {
+  "calls": [
+   {
+    "pipeline": [
+     {
+      "$match": {
+       "status": "published"
+      }
+     },
+     {
+      "$match": {
+       "$expr": {
+        "$and": [
+         {
+          "$lte": [
+           {
+            "$ifNull": [
+             "$minStay",
+             1
+            ]
+           },
+           2
+          ]
+         },
+         {
+          "$gte": [
+           {
+            "$ifNull": [
+             "$maxStay",
+             30
+            ]
+           },
+           2
+          ]
+         }
+        ]
+       }
+      }
+     },
+     {
+      "$lookup": {
+       "from": "nights",
+       "localField": "_id",
+       "foreignField": "homeId",
+       "pipeline": [
+        {
+         "$match": {
+          "day": {
+           "$in": [
+            "2027-03-05",
+            "2027-03-06",
+            "2027-03-12",
+            "2027-03-13",
+            "2027-03-19",
+            "2027-03-20",
+            "2027-03-26",
+            "2027-03-27"
+           ]
+          }
+         }
+        },
+        {
+         "$project": {
+          "_id": 0,
+          "day": 1
+         }
+        }
+       ],
+       "as": "occupied"
+      }
+     },
+     {
+      "$set": {
+       "matchedRange": {
+        "$arrayElemAt": [
+         {
+          "$filter": {
+           "input": {
+            "$literal": [
+             [
+              "2027-03-05",
+              "2027-03-06"
+             ],
+             [
+              "2027-03-12",
+              "2027-03-13"
+             ],
+             [
+              "2027-03-19",
+              "2027-03-20"
+             ],
+             [
+              "2027-03-26",
+              "2027-03-27"
+             ]
+            ]
+           },
+           "as": "range",
+           "limit": 1,
+           "cond": {
+            "$and": [
+             {
+              "$gte": [
+               {
+                "$arrayElemAt": [
+                 "$$range",
+                 0
+                ]
+               },
+               {
+                "$dateToString": {
+                 "format": "%Y-%m-%d",
+                 "date": "$$NOW",
+                 "timezone": "$timezone"
+                }
+               }
+              ]
+             },
+             {
+              "$eq": [
+               {
+                "$size": {
+                 "$setIntersection": [
+                  "$$range",
+                  "$occupied.day"
+                 ]
+                }
+               },
+               0
+              ]
+             }
+            ]
+           }
+          }
+         },
+         0
+        ]
+       }
+      }
+     },
+     {
+      "$match": {
+       "matchedRange": {
+        "$exists": true
+       }
+      }
+     },
+     {
+      "$unset": "occupied"
+     },
+     {
+      "$sort": {
+       "_id": -1
+      }
+     },
+     {
+      "$skip": 0
+     },
+     {
+      "$limit": 21
+     }
+    ],
+    "collation": {
+     "locale": "en",
+     "strength": 2
+    },
+    "read": "primary"
+   },
+   {
+    "pipeline": [
+     {
+      "$match": {
+       "status": "published"
+      }
+     },
+     {
+      "$bucketAuto": {
+       "groupBy": "$nightlyMinor",
+       "buckets": 8
+      }
+     }
+    ],
+    "read": "primary"
+   }
+  ],
+  "render": {
+   "view": "store/home-list",
+   "keys": [
+    "hasNext",
+    "histogram",
+    "homes",
+    "input",
+    "page",
+    "recent",
+    "search"
+   ],
+   "page": 1,
+   "search": "flexible=weekend&month=2027-03"
+  }
+ },
+ "trending": {
+  "calls": [
+   {
+    "pipeline": [
+     {
+      "$match": {
+       "status": "published"
+      }
+     },
+     {
+      "$lookup": {
+       "from": "bookings",
+       "localField": "_id",
+       "foreignField": "homeId",
+       "pipeline": [
+        {
+         "$match": {
+          "status": "confirmed",
+          "bookingDate": {
+           "$gte": "2026-12-16T10:00:00.000Z"
+          }
+         }
+        },
+        {
+         "$count": "count"
+        }
+       ],
+       "as": "recentBookings"
+      }
+     },
+     {
+      "$set": {
+       "bookingCount": {
+        "$arrayElemAt": [
+         "$recentBookings.count",
+         0
+        ]
+       }
+      }
+     },
+     {
+      "$match": {
+       "bookingCount": {
+        "$gt": 0
+       }
+      }
+     },
+     {
+      "$sort": {
+       "bookingCount": -1,
+       "_id": -1
+      }
+     },
+     {
+      "$skip": 0
+     },
+     {
+      "$limit": 21
+     }
+    ],
+    "collation": {
+     "locale": "en",
+     "strength": 2
+    },
+    "read": "primary"
+   },
+   {
+    "pipeline": [
+     {
+      "$match": {
+       "status": "published"
+      }
+     },
+     {
+      "$bucketAuto": {
+       "groupBy": "$nightlyMinor",
+       "buckets": 8
+      }
+     }
+    ],
+    "read": "primary"
+   }
+  ],
+  "render": {
+   "view": "store/home-list",
+   "keys": [
+    "hasNext",
+    "histogram",
+    "homes",
+    "input",
+    "page",
+    "recent",
+    "search"
+   ],
+   "page": 1,
+   "search": "category=Trending"
+  }
+ },
+ "features": {
+  "calls": [
+   {
+    "pipeline": [
+     {
+      "$match": {
+       "status": "published",
+       "propertyType": "Apartment",
+       "bedrooms": {
+        "$gte": 2
+       },
+       "amenities": {
+        "$all": [
+         "Wi-Fi",
+         "Kitchen"
+        ]
+       }
+      }
+     },
+     {
+      "$sort": {
+       "_id": -1
+      }
+     },
+     {
+      "$skip": 0
+     },
+     {
+      "$limit": 21
+     }
+    ],
+    "collation": {
+     "locale": "en",
+     "strength": 2
+    },
+    "read": "primary"
+   },
+   {
+    "pipeline": [
+     {
+      "$match": {
+       "status": "published"
+      }
+     },
+     {
+      "$bucketAuto": {
+       "groupBy": "$nightlyMinor",
+       "buckets": 8
+      }
+     }
+    ],
+    "read": "primary"
+   }
+  ],
+  "render": {
+   "view": "store/home-list",
+   "keys": [
+    "hasNext",
+    "histogram",
+    "homes",
+    "input",
+    "page",
+    "recent",
+    "search"
+   ],
+   "page": 1,
+   "search": "propertyType=Apartment&bedrooms=2&amenities=Wi-Fi&amenities=Kitchen"
+  }
+ },
+ "bounds": {
+  "calls": [
+   {
+    "pipeline": [
+     {
+      "$match": {
+       "status": "published",
+       "point": {
+        "$geoWithin": {
+         "$box": [
+          [
+           73.7,
+           15.3
+          ],
+          [
+           74,
+           15.7
+          ]
+         ]
+        }
+       }
+      }
+     },
+     {
+      "$sort": {
+       "_id": -1
+      }
+     },
+     {
+      "$skip": 0
+     },
+     {
+      "$limit": 21
+     }
+    ],
+    "collation": {
+     "locale": "en",
+     "strength": 2
+    },
+    "read": "primary"
+   },
+   {
+    "pipeline": [
+     {
+      "$match": {
+       "status": "published"
+      }
+     },
+     {
+      "$bucketAuto": {
+       "groupBy": "$nightlyMinor",
+       "buckets": 8
+      }
+     }
+    ],
+    "read": "primary"
+   }
+  ],
+  "render": {
+   "view": "store/home-list",
+   "keys": [
+    "hasNext",
+    "histogram",
+    "homes",
+    "input",
+    "page",
+    "recent",
+    "search"
+   ],
+   "page": 1,
+   "search": "bounds=73.7%2C15.3%2C74.0%2C15.7"
+  }
+ },
+ "instant and page 3": {
+  "calls": [
+   {
+    "pipeline": [
+     {
+      "$match": {
+       "status": "published",
+       "bookingMode": {
+        "$ne": "request"
+       },
+       "cancellationPolicy": {
+        "$nin": [
+         "moderate",
+         "strict"
+        ]
+       },
+       "hostLanguage": "English"
+      }
+     },
+     {
+      "$sort": {
+       "_id": -1
+      }
+     },
+     {
+      "$skip": 40
+     },
+     {
+      "$limit": 21
+     }
+    ],
+    "collation": {
+     "locale": "en",
+     "strength": 2
+    },
+    "read": "primary"
+   },
+   {
+    "pipeline": [
+     {
+      "$match": {
+       "status": "published"
+      }
+     },
+     {
+      "$bucketAuto": {
+       "groupBy": "$nightlyMinor",
+       "buckets": 8
+      }
+     }
+    ],
+    "read": "primary"
+   }
+  ],
+  "render": {
+   "view": "store/home-list",
+   "keys": [
+    "hasNext",
+    "histogram",
+    "homes",
+    "input",
+    "page",
+    "recent",
+    "search"
+   ],
+   "page": 3,
+   "search": "instant=1&freeCancellation=1&hostLanguage=English"
+  }
+ },
+ "bad choice": {
+  "calls": [],
+  "error": "Choose a listed option."
+ },
+ "horizon without flexible": {
+  "calls": [],
+  "error": "Choose a weekend or a week for an any-month search."
+ },
+ "bad price range": {
+  "calls": [],
+  "error": "Maximum price must be at least the minimum."
+ },
+ "count route": {
+  "calls": [
+   {
+    "pipeline": [
+     {
+      "$match": {
+       "status": "published",
+       "location": "Goa, India"
+      }
+     },
+     {
+      "$count": "total"
+     }
+    ],
+    "collation": {
+     "locale": "en",
+     "strength": 2
+    }
+   }
+  ],
+  "json": {
+   "total": 0
+  }
+ }
+}
