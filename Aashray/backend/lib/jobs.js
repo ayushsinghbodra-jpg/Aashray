@@ -57,9 +57,15 @@ async function tick() {
   try {
     await deliver(job);
     await Job.deleteOne({ _id: job._id, lease });
-  } catch {
+  } catch (e) {
     console.error(
-      JSON.stringify({ event: 'delivery_failed', kind: job.kind, job: job.id })
+      JSON.stringify({
+        event: 'delivery_failed',
+        kind: job.kind,
+        job: job.id,
+        reason: String(e?.message || e).slice(0, 120),
+        ...(e?.provider ? { provider: e.provider } : {}),
+      })
     );
     await Job.updateOne(
       { _id: job._id, lease },

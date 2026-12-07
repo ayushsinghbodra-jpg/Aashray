@@ -3,7 +3,7 @@ const { createHmac, timingSafeEqual } = require('node:crypto');
 const Booking = require('../models/booking');
 const User = require('../models/user');
 const { Night, Job, Capture } = require('../models/operations');
-const { requireThat } = require('./domain');
+const { requireThat, Problem } = require('./domain');
 
 function enabled() {
   return require('./payment-provider').mode() === 'razorpay_test';
@@ -28,12 +28,33 @@ async function api(path, body, headers = {}) {
     body: body ? JSON.stringify(body) : undefined,
     signal: AbortSignal.timeout(12000),
   });
-  requireThat(
-    response.ok,
-    'The payment provider is unavailable. Retry from My bookings.',
-    503
-  );
+  if (!response.ok) {
+    // Razorpay explains a rejection in { error: { code, description, field } }. Keep that for operators.
+    const detail = await providerError(response);
+    console.error(
+      JSON.stringify({ event: 'provider_error', path: path.split('?')[0].replace(/\/(pay|rfnd|plink)_\w+/g, '/$1_*'), ...detail })
+    );
+    throw Object.assign(
+      new Problem(503, 'The payment provider is unavailable. Retry from My bookings.'),
+      { provider: detail }
+    );
+  }
   return response.json();
+}
+// Pure: the loggable part of a failed provider response. Never includes request headers or keys.
+async function providerError(response) {
+  let error = {};
+  try {
+    error = (await response.json())?.error || {};
+  } catch {
+    // Non-JSON body (gateway error page): status alone is the evidence.
+  }
+  return {
+    status: response.status,
+    code: String(error.code || '').slice(0, 60) || undefined,
+    description: String(error.description || '').slice(0, 200) || undefined,
+    field: String(error.field || '').slice(0, 60) || undefined,
+  };
 }
 async function checkout(booking) {
   requireThat(
@@ -341,6 +362,8 @@ async function processRefund(paymentId) {
   });
 }
 module.exports = {
+  api,
+  providerError,
   enabled,
   checkout,
   verifiedBody,

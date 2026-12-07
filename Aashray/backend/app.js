@@ -109,6 +109,16 @@ function createApp(store) {
       res.sendStatus(200);
     }
   );
+  app.post(
+    '/webhooks/identity',
+    express.raw({ type: 'application/json', limit: '16kb' }),
+    async (req, res) => {
+      const identity = require('./lib/identity');
+      const result = identity.verifyResult(req.body, req.get('x-signature'));
+      await identity.applyResult(require('./models/user'), result);
+      res.sendStatus(200);
+    }
+  );
   app.get('/health/version', (req, res) =>
     res.json({ release: process.env.RELEASE_ID || 'development' })
   );

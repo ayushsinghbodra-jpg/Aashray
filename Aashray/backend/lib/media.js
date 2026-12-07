@@ -105,7 +105,7 @@ async function decode(buffer) {
 async function upload(file) {
   const bytes = await decode(file.buffer);
   await require('./image-moderation').assertAllowed(bytes);
-  const public_id = 'airbnb_clone/' + randomUUID();
+  const public_id = 'aashray/' + randomUUID();
   const cleanup = await Job.create({
     kind: 'media',
     payload: { public_id },

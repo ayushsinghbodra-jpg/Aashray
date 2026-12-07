@@ -10,7 +10,8 @@ const disputes = require('../lib/disputes');
 const moderation = require('../lib/moderation');
 
 r.post('/identity/start', authenticated, verified, limit('identity', 5, 3600000), async (req, res) => {
-  await identity.request(User, req.user);
+  const { url } = await identity.request(User, req.user);
+  if (url) return res.redirect(303, url);
   res.render('message', {
     title: 'Verification requested',
     message: 'An operator will review your request. You will see the result under Account.',
